@@ -137,6 +137,7 @@ public class EntityAvatar extends GameEntity {
         this.killedType = PlayerDieType.PlayerDieType_PLAYER_DIE_KILL_BY_MONSTER;
         this.killedBy = killerId;
         clearEnergy(ChangeEnergyReason.ChangeEnergyReason_CHANGE_ENERGY_NONE);
+        this.notifyTeamWipeIfNeeded();
     }
 
     public void onDeath(PlayerDieType dieType, int killerId) {
@@ -145,6 +146,27 @@ public class EntityAvatar extends GameEntity {
         this.killedType = dieType;
         this.killedBy = killerId;
         clearEnergy(ChangeEnergyReason.ChangeEnergyReason_CHANGE_ENERGY_NONE);
+        this.notifyTeamWipeIfNeeded();
+    }
+
+
+    /** Quest steps that fail on a party wipe: report it once, when the last active avatar falls. */
+    private void notifyTeamWipeIfNeeded() {
+        if (this.isAlive()) return;
+        var owner = this.getPlayer();
+        if (owner == null || owner.getQuestManager() == null || owner.getTeamManager() == null) return;
+        var teamManager = owner.getTeamManager();
+        var team = teamManager.getActiveTeam();
+        if (team.isEmpty() || !team.stream().allMatch(member -> member != null && !member.isAlive())) {
+            // Someone is still standing: the next time everyone is down is a new wipe.
+            teamManager.setTeamWipeReported(false);
+            return;
+        }
+        if (!teamManager.isTeamWipeReported()) {
+            teamManager.setTeamWipeReported(true);
+            Grasscutter.getLogger().debug("TEAM_DEAD uid={} avatar={}", owner.getUid(), this.getAvatar().getAvatarId());
+            owner.getQuestManager().queueEvent(QuestContent.QUEST_CONTENT_TEAM_DEAD, 1);
+        }
     }
 
     @Override
@@ -154,6 +176,11 @@ public class EntityAvatar extends GameEntity {
         var data = GameData.getAbilityData(abilityName);
         if (data != null)
             this.getScene().getWorld().getHost().getAbilityManager().addAbilityToEntity(this, data);
+    }
+
+    /** Marks the avatar alive again after its HP was restored directly (team respawn). */
+    public void setAliveAgain() {
+        this.setDead(false);
     }
 
     public void revive() {
@@ -171,6 +198,8 @@ public class EntityAvatar extends GameEntity {
 
         if (currentHp > 0 && this.isDead()) {
             this.setDead(false);
+            var owner = this.getPlayer();
+            if (owner != null && owner.getTeamManager() != null) owner.getTeamManager().setTeamWipeReported(false);
             mute = false;
         }
 

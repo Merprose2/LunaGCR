@@ -32,6 +32,9 @@ import lombok.*;
 
 @Entity
 public final class TeamManager extends BasePlayerDataManager {
+    // Set when a full party wipe was reported to quests; cleared once anyone is up again.
+    @lombok.Getter @lombok.Setter private transient boolean teamWipeReported;
+
     @Transient private final List<EntityAvatar> avatars;
     @Transient @Getter private final Set<EntityBaseGadget> gadgets;
     @Transient @Getter private final IntSet teamResonances;
@@ -915,6 +918,7 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
                 }
 
                 entity.revive();
+                this.setTeamWipeReported(false);
 
                 player.getSatiationManager().removeSatiationDirectly(entity.getAvatar(), 15000);
                 this.getPlayer()
@@ -963,10 +967,14 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
             .getStaminaManager()
             .stopSustainedStaminaHandler();
 
+        // The whole team is standing again: a later wipe is a new one.
+        this.setTeamWipeReported(false);
         for (EntityAvatar entity : this.getActiveTeam()) {
             entity.setFightProperty(
                 FightProperty.FIGHT_PROP_CUR_HP,
                 entity.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * .4f);
+            // Back alive, so the life state sent below is "alive" and the next death counts.
+            entity.setAliveAgain();
             this.getPlayer().getSatiationManager().removeSatiationDirectly(entity.getAvatar(), 15000);
             this.getPlayer()
                 .sendPacket(

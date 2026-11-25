@@ -55,9 +55,11 @@ public final class QuestManager extends BasePlayerManager {
         super(player);
 
         this.player = player;
-        this.mainQuests = new Int2ObjectOpenHashMap<>();
+        // Quest events run on the quest event thread while login, commands and packets run on
+        // session threads; both change these maps, so they must not be plain hash maps.
+        this.mainQuests = Int2ObjectMaps.synchronize(new Int2ObjectOpenHashMap<>());
         this.loggedQuests = new ArrayList<>();
-        this.acceptProgressLists = new Int2ObjectOpenHashMap<>();
+        this.acceptProgressLists = Int2ObjectMaps.synchronize(new Int2ObjectOpenHashMap<>());
 
         if (DEBUG) {
             this.loggedQuests.addAll(
@@ -411,6 +413,11 @@ public final class QuestManager extends BasePlayerManager {
             }
 
             quest.checkProgress();
+
+            // Steps waiting for the player to reach a spot need their scene region again.
+            quest.getChildQuests().values().stream()
+                    .filter(sub -> sub.getState() == QuestState.QUEST_STATE_UNFINISHED)
+                    .forEach(GameQuest::registerTriggerRegions);
         }
 
         var brokenPlotQuest =
@@ -441,7 +448,51 @@ public final class QuestManager extends BasePlayerManager {
         this.checkTimeVars();
         // trigger game time tick for quests
         this.queueEvent(QuestContent.QUEST_CONTENT_GAME_TIME_TICK);
+
+        // "Leave the area" conditions are position based: re-check them at most once a second.
+        long now = System.currentTimeMillis();
+        var scene = this.getPlayer().getScene();
+        if (scene != null && now >= this.nextRangeCheckTime) {
+            this.nextRangeCheckTime = now + 1000;
+            this.queueEvent(QuestContent.QUEST_CONTENT_LEAVE_SCENE_RANGE, scene.getId());
+            eventExecutor.submit(this::checkQuestRegions);
+        }
     }
+
+    /**
+     * "Reach the spot" steps finish as soon as the player stands in their region, also when the
+     * player was already inside (teleported in, or standing there when the step started) or the
+     * region's group is not streamed in around the player.
+     */
+    private void checkQuestRegions() {
+        try {
+            var scene = this.getPlayer().getScene();
+            if (scene == null) return;
+            var position = this.getPlayer().getPosition();
+            this.forEachActiveQuest(
+                    quest -> {
+                        if (quest.getState() != QuestState.QUEST_STATE_UNFINISHED) return;
+                        for (var region : quest.getEnterRegions(scene.getId())) {
+                            boolean inside = region.contains(position);
+                            Grasscutter.getLogger()
+                                    .debug(
+                                            "Quest region check uid={} quest={} region={}/{} at {} player {} inside={}",
+                                            this.getPlayer().getUid(),
+                                            quest.getSubQuestId(),
+                                            region.getGroupId(),
+                                            region.config_id,
+                                            region.pos,
+                                            position,
+                                            inside);
+                            if (inside) this.getPlayer().onEnterRegion(region);
+                        }
+                    });
+        } catch (Exception e) {
+            Grasscutter.getLogger().debug("Quest region check failed", e);
+        }
+    }
+
+    private transient long nextRangeCheckTime;
 
     private void checkTimeVars() {
         val currentDays = player.getWorld().getTotalGameTimeDays();
@@ -630,7 +681,11 @@ public final class QuestManager extends BasePlayerManager {
 
     // TODO
     public void forEachActiveQuest(Consumer<GameQuest> callback) {
-        for (var mainQuest : getMainQuests().values()) {
+        List<GameMainQuest> snapshot;
+        synchronized (this.mainQuests) {
+            snapshot = List.copyOf(this.mainQuests.values());
+        }
+        for (var mainQuest : snapshot) {
             for (var quest : mainQuest.getChildQuests().values()) {
                 if (quest.getState() != QuestState.QUEST_STATE_FINISHED) {
                     callback.accept(quest);

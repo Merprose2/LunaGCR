@@ -12,6 +12,7 @@ import emu.grasscutter.game.quest.enums.*;
 import emu.grasscutter.net.proto.ChapterStateOuterClass;
 import emu.grasscutter.net.proto.QuestOuterClass.Quest;
 import emu.grasscutter.scripts.data.SceneGroup;
+import emu.grasscutter.scripts.data.SceneRegion;
 import emu.grasscutter.server.event.player.PlayerCompleteQuestEvent;
 import emu.grasscutter.server.packet.send.*;
 import emu.grasscutter.utils.Utils;
@@ -37,8 +38,8 @@ public class GameQuest {
 
     @Getter private int[] finishProgressList;
     @Getter private int[] failProgressList;
-    @Transient @Getter private Map<String, TriggerExcelConfigData> triggerData;
-    @Getter private Map<String, Boolean> triggers;
+    @Transient private Map<String, TriggerExcelConfigData> triggerData;
+    private Map<String, Boolean> triggers;
     private transient Bindings bindings;
 
     @Deprecated // Morphia only. Do not use.
@@ -50,7 +51,7 @@ public class GameQuest {
         this.mainQuestId = questData.getMainId();
         this.questData = questData;
         this.state = QuestState.QUEST_STATE_UNSTARTED;
-        this.triggerData = new HashMap<>();
+        this.triggerData = null; // built from the quest data on first use
         this.triggers = new HashMap<>();
         this.finishProgressList = new int[questData.getFinishCond().size()];
         this.failProgressList = new int[questData.getFailCond().size()];
@@ -63,28 +64,8 @@ public class GameQuest {
         this.startGameDay = getOwner().getWorld().getTotalGameTimeDays();
         this.state = QuestState.QUEST_STATE_UNFINISHED;
 
-        val triggerCond =
-                questData.getFinishCond().stream()
-                        .filter(p -> p.getType() == QuestContent.QUEST_CONTENT_TRIGGER_FIRE)
-                        .toList();
-        if (triggerCond.size() > 0) {
-            for (val cond : triggerCond) {
-                var newTrigger = GameData.getTriggerExcelConfigDataMap().get(cond.getParam()[0]);
-                if (newTrigger != null) {
-                    if (this.triggerData == null) {
-                        this.triggerData = new HashMap<>();
-                    }
-
-                    triggerData.put(newTrigger.getTriggerName(), newTrigger);
-                    triggers.put(newTrigger.getTriggerName(), false);
-                    var group = SceneGroup.of(newTrigger.getGroupId()).load(newTrigger.getSceneId());
-                    this.getOwner()
-                            .getWorld()
-                            .getSceneById(newTrigger.getSceneId())
-                            .loadTriggerFromGroup(group, newTrigger.getTriggerName());
-                }
-            }
-        }
+        this.getTriggerData().keySet().forEach(name -> this.getTriggers().put(name, false));
+        this.registerTriggerRegions();
 
         this.getOwner().sendPacket(new PacketQuestListUpdateNotify(this));
         if (emu.grasscutter.data.excels.FetterData.isUnlockQuest(this.getSubQuestId(), false)) {
@@ -119,6 +100,78 @@ public class GameQuest {
      * Triggers events: 'QUEST_COND_STATE_EQUAL', 'QUEST_COND_STATE_NOT_EQUAL',
      * 'QUEST_CONTENT_QUEST_STATE_EQUAL', 'QUEST_CONTENT_QUEST_STATE_NOT_EQUAL'
      */
+    /** Scene triggers (region enter/leave) this step waits for, keyed by trigger name. */
+    public Map<String, TriggerExcelConfigData> getTriggerData() {
+        if (this.triggerData == null) {
+            // Not persisted: rebuild it after the quest was loaded from the database.
+            var data = new HashMap<String, TriggerExcelConfigData>();
+            if (this.questData != null && this.questData.getFinishCond() != null) {
+                for (val cond : this.questData.getFinishCond()) {
+                    if (cond.getType() != QuestContent.QUEST_CONTENT_TRIGGER_FIRE) continue;
+                    var trigger = GameData.getTriggerExcelConfigDataMap().get(cond.getParam()[0]);
+                    if (trigger != null) data.put(trigger.getTriggerName(), trigger);
+                }
+            }
+            this.triggerData = data;
+        }
+        return this.triggerData;
+    }
+
+    public Map<String, Boolean> getTriggers() {
+        if (this.triggers == null) this.triggers = new HashMap<>();
+        return this.triggers;
+    }
+
+    /**
+     * Makes sure the regions this step waits for exist in their scene, even when their group is not
+     * streamed in around the player. Called when the step starts and again after login, because the
+     * scene registrations do not survive a relog or server restart.
+     */
+    @Transient private transient Map<String, SceneRegion> enterRegions;
+
+    /** The regions of this step's ENTER_REGION triggers that lie in the given scene. */
+    public List<SceneRegion> getEnterRegions(int sceneId) {
+        if (this.enterRegions == null) {
+            var regions = new HashMap<String, SceneRegion>();
+            for (var trigger : this.getTriggerData().values()) {
+                var name = trigger.getTriggerName();
+                if (name == null || !name.startsWith("ENTER_REGION_")) continue;
+                try {
+                    int configId = Integer.parseInt(name.substring(name.lastIndexOf('_') + 1));
+                    var group = SceneGroup.of(trigger.getGroupId()).load(trigger.getSceneId());
+                    if (group.regions == null) continue;
+                    var region = group.regions.get(configId);
+                    if (region != null) regions.put(name, region);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            this.enterRegions = regions;
+        }
+        var result = new ArrayList<SceneRegion>();
+        this.enterRegions.forEach(
+                (name, region) -> {
+                    var trigger = this.getTriggerData().get(name);
+                    if (trigger != null
+                            && trigger.getSceneId() == sceneId
+                            && !Boolean.TRUE.equals(this.getTriggers().get(name))) {
+                        result.add(region);
+                    }
+                });
+        return result;
+    }
+
+    public void registerTriggerRegions() {
+        var owner = this.getOwner();
+        if (owner == null || owner.getWorld() == null) return;
+        for (var trigger : this.getTriggerData().values()) {
+            if (Boolean.TRUE.equals(this.getTriggers().get(trigger.getTriggerName()))) continue;
+            var scene = owner.getWorld().getSceneById(trigger.getSceneId());
+            if (scene == null) continue;
+            var group = SceneGroup.of(trigger.getGroupId()).load(trigger.getSceneId());
+            scene.loadTriggerFromGroup(group, trigger.getTriggerName());
+        }
+    }
+
     public void triggerStateEvents() {
         var questManager = this.getOwner().getQuestManager();
         var questId = this.getSubQuestId();
