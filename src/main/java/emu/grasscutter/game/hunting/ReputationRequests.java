@@ -6,6 +6,10 @@ import com.google.protobuf.UnknownFieldSet;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.excels.hunting.ReputationRequestData;
 import emu.grasscutter.game.player.Player;
+import emu.grasscutter.game.quest.GameQuest;
+import emu.grasscutter.game.props.ActionReason;
+import emu.grasscutter.game.quest.enums.QuestCond;
+import emu.grasscutter.game.quest.enums.QuestExec;
 import emu.grasscutter.game.quest.enums.QuestState;
 import emu.grasscutter.net.proto.CityReputation.CityReputationRequestInfo;
 import java.io.ByteArrayOutputStream;
@@ -77,9 +81,79 @@ public final class ReputationRequests {
             }
 
             if (quest != null) {
-                quest.clearProgress(true);
+                resetRequest(quest);
             }
             return player.getQuestManager().addQuest(questId) == null ? RET_FAIL_VALUE : RET_SUCC_VALUE;
+        }
+    }
+
+    public static int cancel(Player player, int cityId, int requestId) {
+        synchronized (player) {
+            var week = HuntingManager.currentWeek();
+            var offer = offers(cityId, week).stream().filter(row -> row.getId() == requestId).findFirst();
+            if (offer.isEmpty()) {
+                return RET_CITY_REPUTATION_NOT_ACCEPT_REQUEST_VALUE;
+            }
+            var quest = player.getQuestManager().getQuestById(offer.get().getQuestId());
+            if (quest == null) {
+                return RET_CITY_REPUTATION_NOT_ACCEPT_REQUEST_VALUE;
+            }
+            synchronized (quest) {
+                if (quest.getAcceptTime() < weekStart(week)
+                        || quest.getState() != QuestState.QUEST_STATE_UNFINISHED) {
+                    return RET_CITY_REPUTATION_NOT_ACCEPT_REQUEST_VALUE;
+                }
+                resetRequest(quest);
+            }
+            return RET_SUCC_VALUE;
+        }
+    }
+
+    private static void resetRequest(GameQuest quest) {
+        quest.clearProgress(true);
+        var player = quest.getOwner();
+        for (var exec : quest.getQuestData().getBeginExec()) {
+            if (exec.getType() == QuestExec.QUEST_EXEC_ACTIVE_ITEM_GIVING) {
+                int givingId = Integer.parseInt(exec.getParam()[0]);
+                if (player.getPlayerProgress().getItemGivings().containsKey(givingId)) {
+                    player.getQuestManager().removeGivingItemAction(givingId);
+                }
+            }
+        }
+    }
+
+    public static void rewardCompletion(GameQuest quest) {
+        if (quest.getAcceptTime() == 0 || quest.getQuestData().getAcceptCond().stream()
+                .noneMatch(cond -> cond.getType() == QuestCond.QUEST_COND_CITY_REPUTATION_REQUEST)) {
+            return;
+        }
+        var player = quest.getOwner();
+        for (var entry : REQUEST_GROUPS.entrySet()) {
+            var offer = GameData.getReputationRequestDataMap().values().stream()
+                    .filter(row -> row.getGroupId() == entry.getValue()
+                            && row.getQuestId() == quest.getSubQuestId())
+                    .findFirst().orElse(null);
+            if (offer == null) {
+                continue;
+            }
+            var city = GameData.getReputationCityDataMap().get(entry.getKey());
+            var reward = GameData.getRewardDataMap().get(offer.getRewardId());
+            if (city == null || reward == null) {
+                return;
+            }
+
+            for (var item : reward.getRewardItemList()) {
+                if (item.getId() > 0 && item.getCount() > 0) {
+                    int count = item.getCount();
+                    // Older reward tables contain the original 40 EXP per request.
+                    if (item.getId() == city.getVirtualItemId() && count == 40) {
+                        count = 80;
+                    }
+                    player.getInventory().addItem(item.getId(), count, ActionReason.QuestReward);
+                }
+            }
+            player.save();
+            return;
         }
     }
 
