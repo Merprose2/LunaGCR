@@ -97,6 +97,8 @@ public class HandlerPostEnterSceneReq extends PacketHandler {
          * Re-apply the active quick-use slot only after PostEnterScene
          * has completed.
          */
+        player.getPortableWaypoint().onSceneEntered(player);
+        player.getParametricTransformer().onSceneEntered(player);
         restoreActiveWidget(
                 session,
                 player);
