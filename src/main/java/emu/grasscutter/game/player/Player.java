@@ -117,6 +117,10 @@ public class Player implements PlayerHook, FieldFetch {
     @Getter @Setter private boolean inGodMode;
     @Getter @Setter private boolean unlimitedStamina;
 
+    private static final int MAX_RECENT_COOP_PLAYERS = 50;
+    private List<Integer> recentCoopPlayerIds = new ArrayList<>();
+    private Set<Integer> metNpcIds = new HashSet<>();
+    private Set<Integer> seenMonsterIds = new HashSet<>();
     @Getter private Set<Integer> nameCardList;
     @Getter private Set<Integer> flyCloakList;
     @Getter private Set<Integer> traceEffectList;
@@ -544,6 +548,48 @@ public class Player implements PlayerHook, FieldFetch {
                 expeditionLimit += data.getExpeditionLimitAdd();
         }
         return expeditionLimit;
+    }
+
+    public synchronized void rememberCoopPlayer(int uid) {
+        var recent = new ArrayList<>(getRecentCoopPlayerIds());
+        recent.remove(Integer.valueOf(uid));
+        recent.add(0, uid);
+        if (recent.size() > MAX_RECENT_COOP_PLAYERS) {
+            recent.subList(MAX_RECENT_COOP_PLAYERS, recent.size()).clear();
+        }
+        recentCoopPlayerIds = recent;
+    }
+
+    public synchronized List<Integer> getRecentCoopPlayerIds() {
+        return recentCoopPlayerIds == null ? List.of() : List.copyOf(recentCoopPlayerIds);
+    }
+
+    public synchronized boolean meetNpc(int npcId) {
+        if (metNpcIds != null && metNpcIds.contains(npcId)) {
+            return false;
+        }
+        var updatedIds = new HashSet<>(metNpcIds == null ? Set.<Integer>of() : metNpcIds);
+        updatedIds.add(npcId);
+        metNpcIds = updatedIds;
+        return true;
+    }
+
+    public synchronized Set<Integer> getMetNpcIds() {
+        return metNpcIds == null ? Set.of() : Set.copyOf(metNpcIds);
+    }
+
+    public synchronized boolean seeMonster(int monsterId) {
+        if (seenMonsterIds != null && seenMonsterIds.contains(monsterId)) {
+            return false;
+        }
+        var updatedIds = new HashSet<>(seenMonsterIds == null ? Set.<Integer>of() : seenMonsterIds);
+        updatedIds.add(monsterId);
+        seenMonsterIds = updatedIds;
+        return true;
+    }
+
+    public synchronized Set<Integer> getSeenMonsterIds() {
+        return seenMonsterIds == null ? Set.of() : Set.copyOf(seenMonsterIds);
     }
 
     public Set<Integer> getUnlockedSceneAreas(int sceneId) {
@@ -1704,6 +1750,8 @@ public class Player implements PlayerHook, FieldFetch {
         session.send(new PacketFinishedParentQuestNotify(this));
         session.send(new PacketBattlePassAllDataNotify(this));
         session.send(new PacketQuestListNotify(this));
+        session.send(new PacketMetNpcIdListNotify(getMetNpcIds()));
+        session.send(new PacketSeenMonsterNotify(getSeenMonsterIds()));
         session.send(new PacketQuestGlobalVarNotify(this));
         session.send(new PacketCodexDataFullNotify(this));
 		

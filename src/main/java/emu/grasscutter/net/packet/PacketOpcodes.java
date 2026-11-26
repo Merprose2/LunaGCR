@@ -334,7 +334,7 @@ public final class PacketOpcodes {
     public static final int FurnitureMakeStartRsp = 26239;
     public static final int GetAuthkeyReq = 27712;
     public static final int GetAuthkeyRsp = 28343;
-    public static final int GetCompoundDataReq = -29; // no 7.0 entry
+    public static final int GetCompoundDataReq = 9980;
     public static final int GetCompoundDataRsp = 25198;
     public static final int GivingRecordNotify = 3715;
     public static final int GmTalkRsp = 24039;
@@ -652,7 +652,7 @@ public final class PacketOpcodes {
     public static final int HomeAvatarTalkFinishInfoNotify = 24995;
     public static final int HomeAvatarTalkReq = 28188;
     public static final int HomeAvatarTalkRsp = 2053;
-    public static final int HomeGetBasicInfoReq = -86; // no 7.0 entry
+    public static final int HomeGetBasicInfoReq = 1229;
     public static final int HomeBasicInfoNotify = 24763;
     public static final int HomeChooseModuleReq = 862;
     public static final int HomeChooseModuleRsp = 25206;
@@ -1213,6 +1213,8 @@ public final class PacketOpcodes {
     public static final int MarkEntityInMinMapNotify = 27410;
     public static final int MarkTargetInvestigationMonsterNotify = 1609;
     public static final int MaterialDeleteReturnNotify = 7208;
+    public static final int MeetNpcReq = 98;
+    public static final int MeetNpcRsp = 6492;
     public static final int MetNpcIdListNotify = 23927;
     public static final int MichiaeMatsuriGainCrystalExpUpdateNotify = 2419;
     public static final int MichiaeMatsuriRemoveChallengeMarkNotify = 27950;
