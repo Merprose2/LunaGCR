@@ -13,6 +13,7 @@ import emu.grasscutter.data.excels.DailyTaskLevelData;
 import emu.grasscutter.data.excels.DailyTaskRewardData;
 import emu.grasscutter.data.excels.RewardPreviewData;
 import emu.grasscutter.database.DatabaseHelper;
+import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.quest.enums.QuestState;
 import emu.grasscutter.game.props.ActionReason;
@@ -1571,82 +1572,68 @@ public class DailyTaskManager {
 		return true;
 	}
 	
-	public synchronized boolean claimScoreReward() {
-		if (this.player == null) {
-			return false;
-		}
+    public synchronized List<GameItem> claimScoreReward() {
+        if (this.player == null || this.scoreRewardTaken || this.getFinishedCount() < DAILY_TASK_COUNT) {
+            return List.of();
+        }
 
-		if (this.scoreRewardTaken) {
-			return false;
-		}
+        int rewardId = this.getScoreRewardId();
+        var items = this.rollScoreDrop();
+        if (items.isEmpty()) {
+            items = this.getPreviewRewardItems(rewardId).stream()
+                    .filter(item -> GameData.getItemDataMap().containsKey(item.getId()))
+                    .map(GameItem::new)
+                    .toList();
+        }
+        if (items.isEmpty()) {
+            Grasscutter.getLogger().warn("[DailyTask] Failed to grant the four-commission reward {} to UID {}.",
+                    rewardId, this.player.getUid());
+            return List.of();
+        }
 
-		if (this.getFinishedCount() < DAILY_TASK_COUNT) {
-			return false;
-		}
+        this.player.getInventory().addItems(items, ActionReason.DailyTaskScore);
+        this.player.save();
+        this.scoreRewardTaken = true;
+        Grasscutter.getLogger().info("[DailyTask] Claimed four-commission reward {} for UID {}.",
+                rewardId, this.player.getUid());
+        this.save();
+        this.syncAll();
+        return items;
+    }
 
-		int rewardId =
-				this.getScoreRewardId();
+    private List<GameItem> rollScoreDrop() {
+        DailyTaskLevelData levelData = this.getCurrentLevelData();
+        if (levelData == null || levelData.getScoreDropId() <= 0) {
+            return List.of();
+        }
+        var items = Grasscutter.getGameServer().getDropSystem()
+                .handleDungeonRewardDrop(levelData.getScoreDropId(), 1);
+        return items == null ? List.of() : items.stream()
+                .filter(item -> item.getItemId() > 0 && item.getCount() > 0)
+                .toList();
+    }
 
-		if (!this.grantPreviewReward(
-				rewardId,
-				ActionReason.DailyTaskScore)) {
-			Grasscutter.getLogger()
-					.warn(
-							"[DailyTask] Failed to grant the four-commission reward {} to UID {}.",
-							rewardId,
-							this.player.getUid());
+    private List<ItemParamData> getPreviewRewardItems(int rewardPreviewId) {
+        RewardPreviewData reward = GameData.getRewardPreviewDataMap().get(rewardPreviewId);
+        if (reward == null || reward.getPreviewItems() == null) {
+            return List.of();
+        }
+        return Arrays.stream(reward.getPreviewItems())
+                .filter(item -> item != null && item.getId() > 0 && item.getCount() > 0)
+                .toList();
+    }
 
-			return false;
-		}
-
-		this.scoreRewardTaken = true;
-
-		Grasscutter.getLogger()
-				.info(
-						"[DailyTask] Claimed four-commission reward {} for UID {}.",
-						rewardId,
-						this.player.getUid());
-
-		this.save();
-		this.syncAll();
-
-		return true;
-	}
-
-    private boolean grantPreviewReward(
-            int rewardPreviewId,
-            ActionReason reason) {
+    private boolean grantPreviewReward(int rewardPreviewId, ActionReason reason) {
         if (this.player == null || rewardPreviewId <= 0) {
             return false;
         }
 
-        RewardPreviewData reward =
-                GameData.getRewardPreviewDataMap()
-                        .get(rewardPreviewId);
-
-        if (reward == null) {
-            Grasscutter.getLogger()
-                    .warn(
-                            "[DailyTask] RewardPreview {} was not found.",
-                            rewardPreviewId);
+        var items = this.getPreviewRewardItems(rewardPreviewId);
+        if (items.isEmpty()) {
+            Grasscutter.getLogger().warn("[DailyTask] RewardPreview {} contains no usable items.", rewardPreviewId);
             return false;
         }
-
-        ItemParamData[] items = reward.getPreviewItems();
-
-        if (items == null || items.length == 0) {
-            Grasscutter.getLogger()
-                    .warn(
-                            "[DailyTask] RewardPreview {} contains no usable items.",
-                            rewardPreviewId);
-            return false;
-        }
-
-        this.player
-                .getInventory()
-                .addItemParamDatas(
-                        Arrays.asList(items),
-                        reason);
+        this.player.getInventory().addItemParamDatas(items, reason);
 
         if (reason == ActionReason.DailyTaskHost) {
             // Advance Battle Pass "Complete 4 Daily Commissions" (ID: 72002)
