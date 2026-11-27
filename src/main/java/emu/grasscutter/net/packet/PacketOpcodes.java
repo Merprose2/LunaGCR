@@ -1003,6 +1003,8 @@ public final class PacketOpcodes {
     public static final int RoleCombatPerformanceNotify = 29611;
     public static final int RoleCombatSelectEventReq = 8089;
     public static final int RoleCombatSelectEventRsp = 23535;
+    public static final int RoleCombatSelectRewardAvatarReq = 1295;
+    public static final int RoleCombatSelectRewardAvatarRsp = 9455;
     public static final int RoleCombatEnterActReq = 1979;
     public static final int RoleCombatContinueCombatReq = 28908;
     public static final int RoleCombatEnterActRsp = 29565;
@@ -1012,6 +1014,8 @@ public final class PacketOpcodes {
     public static final int RoleCombatPrepareRsp = 23016;
     public static final int RoleCombatEnterLobbyReq = 2823;
     public static final int RoleCombatEnterLobbyRsp = 480;
+    public static final int RoleCombatCheckResultsReq = 21707;
+    public static final int RoleCombatResultsNotify = 23931;
     public static final int GCGBasicDataNotify = 7662;
     public static final int GCGBossChallengeUpdateNotify = 24797;
     public static final int GCGChallengeUpdateNotify = 26298;
