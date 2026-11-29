@@ -3,6 +3,7 @@ package emu.grasscutter.game.quest;
 import dev.morphia.annotations.*;
 import emu.grasscutter.*;
 import emu.grasscutter.data.GameData;
+import emu.grasscutter.data.common.ItemParamData;
 import emu.grasscutter.data.excels.*;
 import emu.grasscutter.data.excels.quest.QuestData;
 import emu.grasscutter.game.dungeons.enums.DungeonPassConditionType;
@@ -88,6 +89,9 @@ public class GameQuest {
         this.getQuestData()
                 .getBeginExec()
                 .forEach(e -> getOwner().getServer().getQuestSystem().triggerExec(this, e, e.getParam()));
+        if (this.subQuestId == 1100516) {
+            this.getOwner().getCookingManager().grantJadeParcelsQuestRecipe();
+        }
         this.getOwner().getQuestManager().checkQuestAlreadyFulfilled(this);
 
         if (DebugConstants.LOG_QUEST_START) {
@@ -332,7 +336,13 @@ public class GameQuest {
         // Give items for completing the quest.
         this.getQuestData()
                 .getGainItems()
-                .forEach(item -> this.getOwner().getInventory().addItem(item, ActionReason.QuestItem));
+                .forEach(item -> {
+                    // The first Lyre repair exchanges the damaged Lyre for the partial repair.
+                    var reward = this.subQuestId == 37903 && item.getItemId() == 1021
+                            ? new ItemParamData(100162, item.getCount())
+                            : item;
+                    this.getOwner().getInventory().addItem(reward, ActionReason.QuestItem);
+                });
 
         ReputationRequests.rewardCompletion(this);
         this.save();
