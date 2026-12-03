@@ -17,6 +17,7 @@ import emu.grasscutter.net.proto.ParentQuestOuterClass.ParentQuest;
 import emu.grasscutter.server.packet.send.*;
 import emu.grasscutter.utils.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.*;
 import org.bson.types.ObjectId;
@@ -46,7 +47,8 @@ public class GameMainQuest {
         this.ownerUid = player.getUid();
         this.questManager = player.getQuestManager();
         this.parentQuestId = parentQuestId;
-        this.childQuests = new HashMap<>();
+        // Quest events read this map on other threads while steps are added to it.
+        this.childQuests = new ConcurrentHashMap<>();
         this.talks = new HashMap<>();
         // official server always has a list of 5 questVars, with default value 0
         this.questVars = new int[] {0, 0, 0, 0, 0};
@@ -85,6 +87,10 @@ public class GameMainQuest {
     public void setOwner(Player player) {
         if (player.getUid() != this.getOwnerUid()) return;
         this.owner = player;
+        // The database hands back a plain map.
+        if (this.childQuests != null && !(this.childQuests instanceof ConcurrentHashMap)) {
+            this.childQuests = new ConcurrentHashMap<>(this.childQuests);
+        }
     }
 
     public int getQuestVar(int i) {

@@ -22,6 +22,16 @@ import java.util.List;
 import java.util.Set;
 
 public final class TalkManager extends BasePlayerManager {
+	/** Talk effects that belong to the player's own quests rather than to the world. */
+	private static final Set<TalkExec> SHARED_TALK_EXECS =
+			Set.of(
+					TalkExec.TALK_EXEC_SET_QUEST_VAR,
+					TalkExec.TALK_EXEC_INC_QUEST_VAR,
+					TalkExec.TALK_EXEC_DEC_QUEST_VAR,
+					TalkExec.TALK_EXEC_SET_QUEST_GLOBAL_VAR,
+					TalkExec.TALK_EXEC_INC_QUEST_GLOBAL_VAR,
+					TalkExec.TALK_EXEC_DEC_QUEST_GLOBAL_VAR);
+
     public TalkManager(@NonNull Player player) {
         super(player);
     }
@@ -125,6 +135,28 @@ public final class TalkManager extends BasePlayerManager {
 		}
 
 		// Invoke the talking events for quests.
+		var questManager = player.getQuestManager();
+		questManager.queueEvent(QUEST_CONTENT_COMPLETE_ANY_TALK, talkId);
+		questManager.queueEvent(QUEST_CONTENT_COMPLETE_TALK, talkId);
+		questManager.queueEvent(QUEST_COND_COMPLETE_TALK, talkId);
+
+		// Co-Op quests: the talk also counts for partners who are on the same step.
+		for (var partner : questManager.getCoopQuestPartners(QUEST_CONTENT_COMPLETE_TALK, talkId)) {
+			partner.getTalkManager().completeSharedTalk(talkId);
+		}
+	}
+
+	/** Records a talk another player in the Co-Op world finished, without its effects on the world. */
+	private void completeSharedTalk(int talkId) {
+		var player = this.getPlayer();
+		var talkData = GameData.getTalkConfigDataMap().get(talkId);
+		if (talkData != null) {
+			talkData.getFinishExec().stream()
+					.filter(e -> SHARED_TALK_EXECS.contains(e.getType()))
+					.forEach(e -> player.getServer().getTalkSystem().triggerExec(player, talkData, e));
+			this.saveTalkToQuest(talkId, talkData.getQuestId());
+		}
+
 		var questManager = player.getQuestManager();
 		questManager.queueEvent(QUEST_CONTENT_COMPLETE_ANY_TALK, talkId);
 		questManager.queueEvent(QUEST_CONTENT_COMPLETE_TALK, talkId);

@@ -1,5 +1,7 @@
 package emu.grasscutter.server.packet.send;
 
+import static emu.grasscutter.config.Configuration.GAME_OPTIONS;
+
 import emu.grasscutter.game.world.World;
 import emu.grasscutter.net.packet.*;
 import emu.grasscutter.net.proto.PropValueOuterClass.PropValue;
@@ -11,7 +13,10 @@ public class PacketWorldDataNotify extends BasePacket {
         super(PacketOpcodes.WorldDataNotify);
 
         int worldLevel = world.getWorldLevel();
-        int isMp = world.isMultiplayer() ? 1 : 0;
+        // Most story talks are single-player only, so with Co-Op quests on the world is announced as
+        // a single-player one.
+        boolean coopQuests = GAME_OPTIONS.questing.enabled && GAME_OPTIONS.questing.coop;
+        int isMp = world.isMultiplayer() && !coopQuests ? 1 : 0;
 
         WorldDataNotify proto =
                 WorldDataNotify.newBuilder()

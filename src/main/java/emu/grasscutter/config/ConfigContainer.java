@@ -373,6 +373,10 @@ public class ConfigContainer {
         public static class Questing {
             /* Should questing behavior be used? */
             public boolean enabled = false;
+            /* Experimental, not official behavior: quests can be played in Co-Op. Single-player quest
+             * talks are offered there, and finished talks and scenes count for everyone in the world
+             * who is on the same step. */
+            public boolean coop = false;
         }
 		
         public static class BirthdayMailOptions {

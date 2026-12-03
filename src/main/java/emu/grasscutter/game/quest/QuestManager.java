@@ -792,6 +792,35 @@ public final class QuestManager extends BasePlayerManager {
         return true;
     }
 
+    /**
+     * With Co-Op quests on: the other players in this player's Co-Op world who have an unfinished
+     * step waiting for the given talk or scene.
+     */
+    public List<Player> getCoopQuestPartners(QuestContent type, int id) {
+        var world = this.getPlayer().getWorld();
+        if (world == null
+                || !world.isMultiplayer()
+                || !GAME_OPTIONS.questing.coop
+                || !this.isQuestingEnabled()) return List.of();
+        return List.copyOf(world.getPlayers()).stream()
+                .filter(other -> other != this.getPlayer())
+                .filter(other -> other.getQuestManager().isWaitingFor(type, id))
+                .toList();
+    }
+
+    private boolean isWaitingFor(QuestContent type, int id) {
+        return this.getActiveMainQuests().stream()
+                .flatMap(mainQuest -> mainQuest.getActiveQuests().stream())
+                .filter(quest -> quest.getQuestData() != null)
+                .flatMap(quest -> quest.getQuestData().getFinishCond().stream())
+                .anyMatch(
+                        cond ->
+                                cond.getType() == type
+                                        && cond.getParam() != null
+                                        && cond.getParam().length > 0
+                                        && cond.getParam()[0] == id);
+    }
+
     public void queueEvent(QuestCond condType, int... params) {
         queueEvent(condType, "", params);
     }
