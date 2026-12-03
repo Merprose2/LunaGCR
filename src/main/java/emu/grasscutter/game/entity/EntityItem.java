@@ -5,6 +5,7 @@ import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.*;
 import emu.grasscutter.game.world.*;
+import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import emu.grasscutter.net.proto.AbilitySyncStateInfoOuterClass.AbilitySyncStateInfo;
 import emu.grasscutter.net.proto.AnimatorParameterValueInfoPairOuterClass.AnimatorParameterValueInfoPair;
 import emu.grasscutter.net.proto.EntityAuthorityInfoOuterClass.EntityAuthorityInfo;
@@ -66,6 +67,11 @@ public class EntityItem extends EntityBaseGadget {
         this.share = share;
     }
 
+    /** Whether the player may see and pick up this drop. Drops that are not shared have one owner. */
+    public boolean isFor(Player player) {
+        return this.isShare() || (int) (this.getGuid() >> 32) == player.getUid();
+    }
+
     public ItemData getItemData() {
         return this.getItem().getItemData();
     }
@@ -87,11 +93,14 @@ public class EntityItem extends EntityBaseGadget {
     @Override
     public void onInteract(Player player, GadgetInteractReq interactReq) {
         // check drop owner to avoid someone picked up item in others' world
-        if (!this.isShare()) {
-            int dropOwner = (int) (this.getGuid() >> 32);
-            if (dropOwner != player.getUid()) {
-                return;
-            }
+        if (!this.isFor(player)) {
+            player.sendPacket(
+                    new PacketGadgetInteractRsp(
+                            this.getId(),
+                            this.getGadgetId(),
+                            InteractType.InteractType_INTERACT_NONE,
+                            Retcode.RET_ENTITY_NOT_EXIST_VALUE));
+            return;
         }
 
         this.getScene().removeEntity(this);

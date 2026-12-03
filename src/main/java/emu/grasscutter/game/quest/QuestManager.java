@@ -792,17 +792,22 @@ public final class QuestManager extends BasePlayerManager {
         return true;
     }
 
+    /** Whether this player is in a Co-Op world on a server with Co-Op quests on. */
+    public boolean isCoopQuesting() {
+        var world = this.getPlayer().getWorld();
+        return world != null
+                && world.isMultiplayer()
+                && GAME_OPTIONS.questing.coop
+                && this.isQuestingEnabled();
+    }
+
     /**
      * With Co-Op quests on: the other players in this player's Co-Op world who have an unfinished
      * step waiting for the given talk or scene.
      */
     public List<Player> getCoopQuestPartners(QuestContent type, int id) {
-        var world = this.getPlayer().getWorld();
-        if (world == null
-                || !world.isMultiplayer()
-                || !GAME_OPTIONS.questing.coop
-                || !this.isQuestingEnabled()) return List.of();
-        return List.copyOf(world.getPlayers()).stream()
+        if (!this.isCoopQuesting()) return List.of();
+        return List.copyOf(this.getPlayer().getWorld().getPlayers()).stream()
                 .filter(other -> other != this.getPlayer())
                 .filter(other -> other.getQuestManager().isWaitingFor(type, id))
                 .toList();

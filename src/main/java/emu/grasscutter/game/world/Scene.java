@@ -864,7 +864,13 @@ public class Scene {
             return;
         }
         this.addEntityDirectly(entity);
-        this.broadcastPacket(new PacketSceneEntityAppearNotify(entity));
+        var appear = new PacketSceneEntityAppearNotify(entity);
+        if (entity instanceof EntityItem drop && !drop.isShare()) {
+            // Only the owner sees a drop nobody else can pick up.
+            this.getPlayers().stream().filter(drop::isFor).forEach(p -> p.sendPacket(appear));
+        } else {
+            this.broadcastPacket(appear);
+        }
     }
 
     public synchronized void addEntityToSingleClient(Player player, GameEntity entity) {
@@ -989,6 +995,7 @@ public class Scene {
         List<GameEntity> entities =
                 this.getEntities().values().stream()
                         .filter(entity -> entity != currentEntity)
+                        .filter(entity -> !(entity instanceof EntityItem drop) || drop.isFor(player))
                         .filter(
                                 gameEntity ->
                                         !(gameEntity instanceof Rebornable rebornable) || !rebornable.isInCD())

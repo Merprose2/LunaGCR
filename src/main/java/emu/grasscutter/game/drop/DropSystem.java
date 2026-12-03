@@ -9,6 +9,7 @@ import emu.grasscutter.game.entity.*;
 import emu.grasscutter.game.inventory.*;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.ActionReason;
+import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.scripts.data.SceneMonster;
 import emu.grasscutter.server.game.*;
 import emu.grasscutter.server.packet.send.*;
@@ -433,13 +434,23 @@ public final class DropSystem extends BaseGameSystem {
 					monster.getScene()
 							.getPlayers();
 
-			if (!players.isEmpty()) {
+			if (players.size() == 1) {
 				dropItems(
 						items,
 						ActionReason.MonsterDie,
 						monster,
 						players.get(0),
 						true);
+			} else {
+				// In Co-Op every player gets their own drops.
+				for (Player player : List.copyOf(players)) {
+					dropItems(
+							copyOf(items),
+							ActionReason.MonsterDie,
+							monster,
+							player,
+							false);
+				}
 			}
 		} else {
 			for (Player player :
@@ -447,12 +458,19 @@ public final class DropSystem extends BaseGameSystem {
 
 				player.getInventory()
 						.addItems(
-								items,
+								copyOf(items),
 								ActionReason.MonsterDie);
 			}
 		}
 
 		return true;
+	}
+
+	/** Separate items for each player: an inventory keeps the item object it is given. */
+	private static List<GameItem> copyOf(List<GameItem> items) {
+		return items.stream()
+				.map(item -> new GameItem(item.getItemData(), item.getCount()))
+				.toList();
 	}
 
 	/**
@@ -472,6 +490,21 @@ public final class DropSystem extends BaseGameSystem {
 		return true; // not found in either table
 	}
 
+    /**
+     * Chest rewards belong to the world's owner. With Co-Op quests on, everyone in a dungeon gets their
+     * own, because the dungeon's quest is then done for all of them.
+     */
+    private List<Player> getChestRewardPlayers(GameEntity chest) {
+        var host = chest.getWorld().getHost();
+        var scene = chest.getScene();
+        if (scene.getSceneType() != SceneType.SCENE_DUNGEON || !host.getQuestManager().isCoopQuesting()) {
+            return List.of(host);
+        }
+        var players = new ArrayList<>(scene.getPlayers());
+        if (!players.contains(host)) players.add(host);
+        return players;
+    }
+
     public boolean handleChestDrop(int chestDropId, int dropCount, GameEntity bornFrom) {
         if (!dropTable.containsKey(chestDropId)) {
             // SB-34: some chest drops (e.g. the Radiant Spincrystals, 2192xxxx) exist only in the
@@ -482,16 +515,25 @@ public final class DropSystem extends BaseGameSystem {
             List<GameItem> serverItems = new ArrayList<>();
             processDrop(serverData, dropCount, serverItems);
             if (serverItems.isEmpty()) return false;
-            bornFrom.getWorld().getHost().getInventory().addItems(serverItems, ActionReason.OpenChest);
+            for (var player : this.getChestRewardPlayers(bornFrom)) {
+                var rewards = serverItems;
+                if (player != bornFrom.getWorld().getHost()) {
+                    rewards = new ArrayList<>();
+                    processDrop(serverData, dropCount, rewards);
+                }
+                player.getInventory().addItems(rewards, ActionReason.OpenChest);
+            }
             return true;
         }
         var dropData = dropTable.get(chestDropId);
-        List<GameItem> items = new ArrayList<>();
-        processDrop(dropData, dropCount, items);
-        if (dropData.isFallToGround()) {
-            dropItems(items, ActionReason.OpenChest, bornFrom, bornFrom.getWorld().getHost(), false);
-        } else {
-            bornFrom.getWorld().getHost().getInventory().addItems(items, ActionReason.OpenChest);
+        for (var player : this.getChestRewardPlayers(bornFrom)) {
+            List<GameItem> items = new ArrayList<>();
+            processDrop(dropData, dropCount, items);
+            if (dropData.isFallToGround()) {
+                dropItems(items, ActionReason.OpenChest, bornFrom, player, false);
+            } else {
+                player.getInventory().addItems(items, ActionReason.OpenChest);
+            }
         }
         return true;
     }
