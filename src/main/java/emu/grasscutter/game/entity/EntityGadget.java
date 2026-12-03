@@ -8,6 +8,7 @@ import emu.grasscutter.data.excels.GadgetData;
 import emu.grasscutter.data.excels.fishing.FishPoolData;
 import emu.grasscutter.data.excels.fishing.FishStockData;
 import emu.grasscutter.data.excels.monster.MonsterCurveData;
+import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.entity.gadget.*;
 import emu.grasscutter.game.entity.gadget.platform.*;
 import emu.grasscutter.game.player.Player;
@@ -295,6 +296,7 @@ public class EntityGadget extends EntityBaseGadget {
         String oculusKey = getOculusKey();
         if (oculusKey == null) {
             if (getContent().onInteract(player, interactReq)) {
+                this.shareGathered(player, null);
                 // Collectible gather objects (oculi, flowers, local specialties) are picked up,
                 // not killed: the official client only plays the absorb/pickup animation when the
                 // gadget disappears with VISION_PICKUP. Chests/worktops keep the normal removal.
@@ -314,8 +316,30 @@ public class EntityGadget extends EntityBaseGadget {
             if (getContent().onInteract(player, interactReq)) {
                 progress.markOculusCollected(oculusKey);
                 player.save();
+                this.shareGathered(player, oculusKey);
                 getScene().removeEntity(this, VisionTypeOuterClass.VisionType.VisionType_VISION_PICKUP);
             }
+        }
+    }
+
+    /** With Co-Op quests on, what one player gathers is also given to the others in the scene. */
+    private void shareGathered(Player gatherer, @Nullable String oculusKey) {
+        int itemId =
+                switch (getContent()) {
+                    case GadgetGatherObject object -> object.getItemId();
+                    case GadgetGatherPoint point -> point.getItemId();
+                    case null, default -> 0;
+                };
+        if (itemId <= 0) return;
+        for (var partner : gatherer.getQuestManager().getCoopPartners()) {
+            if (partner.getScene() != getScene()) continue;
+            // An Oculus counts once per player, in whichever world it was collected.
+            if (oculusKey != null) {
+                if (partner.getPlayerProgress().hasCollectedOculus(oculusKey)) continue;
+                partner.getPlayerProgress().markOculusCollected(oculusKey);
+            }
+            partner.getInventory().addItem(new GameItem(itemId, 1), ActionReason.Gather);
+            if (oculusKey != null) partner.save();
         }
     }
 

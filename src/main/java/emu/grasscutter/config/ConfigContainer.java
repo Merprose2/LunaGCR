@@ -375,7 +375,7 @@ public class ConfigContainer {
             public boolean enabled = false;
             /* Experimental, not official behavior: quests can be played in Co-Op. Single-player quest
              * talks are offered there, and finished talks and scenes count for everyone in the world
-             * who is on the same step. */
+             * who is on the same step. Loot, gathered items, waypoints and statues are shared too. */
             public boolean coop = false;
         }
 		

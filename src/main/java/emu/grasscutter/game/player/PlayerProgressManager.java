@@ -358,7 +358,23 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
         }
     }
 
+    /** With Co-Op quests on, a waypoint or statue someone activates is activated for everyone. */
+    public void shareTransPoint(int sceneId, int pointId) {
+        for (var partner : this.player.getQuestManager().getCoopPartners()) {
+            var progress = partner.getProgressManager();
+            // The scene already heard about the unlock from this player.
+            if (progress.canClientUnlockPoint(sceneId, pointId)) {
+                progress.unlockTransPoint(sceneId, pointId, false, false);
+            }
+        }
+    }
+
     public boolean unlockTransPoint(int sceneId, int pointId, boolean isStatue) {
+        return this.unlockTransPoint(sceneId, pointId, isStatue, true);
+    }
+
+    private boolean unlockTransPoint(
+            int sceneId, int pointId, boolean isStatue, boolean notifyScene) {
         ScenePointEntry scenePointEntry = GameData.getScenePointEntryById(sceneId, pointId);
         if (scenePointEntry == null) {
             return false;
@@ -393,7 +409,7 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
                 .getQuestManager()
                 .queueEvent(QuestContent.QUEST_CONTENT_UNLOCK_TRANS_POINT, sceneId, pointId);
         var scene = this.player.getScene();
-        if (scene != null && scene.getId() == sceneId) {
+        if (notifyScene && scene != null && scene.getId() == sceneId) {
             scene.getScriptManager()
                     .callEvent(new ScriptArgs(0, EVENT_UNLOCK_TRANS_POINT, sceneId, pointId));
         }

@@ -15,6 +15,7 @@ public class HandlerUnlockTransPointReq extends PacketHandler {
         boolean unlocked =
                 progress.canClientUnlockPoint(req.getSceneId(), req.getPointId())
                         && progress.unlockTransPoint(req.getSceneId(), req.getPointId(), false);
+        if (unlocked) progress.shareTransPoint(req.getSceneId(), req.getPointId());
         session
                 .getPlayer()
                 .sendPacket(

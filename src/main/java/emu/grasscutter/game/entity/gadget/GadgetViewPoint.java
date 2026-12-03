@@ -27,14 +27,18 @@ public final class GadgetViewPoint extends GadgetContent {
         }
 
         player.getCodex().checkUnlockedViewPoint(viewpoint);
+        player.getQuestManager()
+                .getCoopPartners()
+                .forEach(partner -> partner.getCodex().checkUnlockedViewPoint(viewpoint));
 
         player.sendPacket(
                 new PacketGadgetInteractRsp(
                         getGadget(),
                         InteractType.InteractType_INTERACT_VIEW));
 
-        // Viewpoints disappear once viewed. A guest's view must not remove the owner's viewpoint.
-        return player == this.getGadget().getScene().getWorld().getHost();
+        // Viewpoints disappear once the world's owner has viewed them, not when only a guest has.
+        var host = this.getGadget().getScene().getWorld().getHost();
+        return host.getCodex().getUnlockedView().contains(viewpoint.getId());
     }
 
     @Override

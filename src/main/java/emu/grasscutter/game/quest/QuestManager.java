@@ -801,14 +801,20 @@ public final class QuestManager extends BasePlayerManager {
                 && this.isQuestingEnabled();
     }
 
+    /** With Co-Op quests on: the other players in this player's Co-Op world. */
+    public List<Player> getCoopPartners() {
+        if (!this.isCoopQuesting()) return List.of();
+        return List.copyOf(this.getPlayer().getWorld().getPlayers()).stream()
+                .filter(other -> other != this.getPlayer())
+                .toList();
+    }
+
     /**
      * With Co-Op quests on: the other players in this player's Co-Op world who have an unfinished
      * step waiting for the given talk or scene.
      */
     public List<Player> getCoopQuestPartners(QuestContent type, int id) {
-        if (!this.isCoopQuesting()) return List.of();
-        return List.copyOf(this.getPlayer().getWorld().getPlayers()).stream()
-                .filter(other -> other != this.getPlayer())
+        return this.getCoopPartners().stream()
                 .filter(other -> other.getQuestManager().isWaitingFor(type, id))
                 .toList();
     }
