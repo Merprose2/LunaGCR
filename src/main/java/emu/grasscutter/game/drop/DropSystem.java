@@ -433,7 +433,8 @@ public final class DropSystem extends BaseGameSystem {
 					monster.getScene()
 							.getPlayers();
 
-			if (players.size() == 1) {
+			if (!players.isEmpty()
+					&& !players.get(0).getQuestManager().isCoopQuesting()) {
 				dropItems(
 						items,
 						ActionReason.MonsterDie,
@@ -441,7 +442,7 @@ public final class DropSystem extends BaseGameSystem {
 						players.get(0),
 						true);
 			} else {
-				// In Co-Op every player gets their own drops.
+				// With Co-Op quests on, every player gets their own drops.
 				for (Player player : List.copyOf(players)) {
 					dropItems(
 							copyOf(items),
