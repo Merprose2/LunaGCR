@@ -611,6 +611,10 @@ public final class GameData {
             new Int2ObjectOpenHashMap<>();
 
     @Getter
+    private static final Int2ObjectMap<GadgetInteractData> gadgetInteractDataMap =
+            new Int2ObjectOpenHashMap<>();
+
+    @Getter
     private static final Int2ObjectMap<OfferingLevelUpData> offeringLevelUpDataMap =
             new Int2ObjectOpenHashMap<>();
 

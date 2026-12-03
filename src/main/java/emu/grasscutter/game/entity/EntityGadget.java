@@ -227,6 +227,12 @@ public class EntityGadget extends EntityBaseGadget {
             return;
         }
 
+        var type = this.getGadgetData().getType();
+        if (type == EntityType.Gadget || type == EntityType.Platform) {
+            this.content = GadgetInteractable.create(this);
+            if (this.content != null) return;
+        }
+
         this.content =
                 switch (this.getGadgetData().getType()) {
                     case GatherPoint -> new GadgetGatherPoint(this);
