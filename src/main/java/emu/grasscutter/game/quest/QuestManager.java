@@ -819,6 +819,31 @@ public final class QuestManager extends BasePlayerManager {
                 .toList();
     }
 
+    /**
+     * With Co-Op quests on: finishes the step for everyone in the world who is on it too, however it was
+     * finished. This ends by itself, a step that is already finished does nothing.
+     */
+    void shareFinishedQuest(int subQuestId) {
+        for (var partner : this.getCoopPartners()) {
+            eventExecutor.submit(
+                    () -> {
+                        try {
+                            var quest = partner.getQuestManager().getQuestById(subQuestId);
+                            if (quest != null && quest.getState() == QuestState.QUEST_STATE_UNFINISHED) {
+                                quest.finish();
+                            }
+                        } catch (Exception e) {
+                            Grasscutter.getLogger()
+                                    .error(
+                                            "Failed to share finished quest {} with uid {}",
+                                            subQuestId,
+                                            partner.getUid(),
+                                            e);
+                        }
+                    });
+        }
+    }
+
     private boolean isWaitingFor(QuestContent type, int id) {
         return this.getActiveMainQuests().stream()
                 .flatMap(mainQuest -> mainQuest.getActiveQuests().stream())

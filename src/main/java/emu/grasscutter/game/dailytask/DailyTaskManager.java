@@ -1649,6 +1649,14 @@ public class DailyTaskManager {
             this.player
                     .getBattlePassManager()
                     .triggerMission(WatcherTriggerType.TRIGGER_DAILY_TASK, 0, 1);
+
+            // With Co-Op quests on, everyone in the world is rewarded for the owner's commissions.
+            for (var partner : this.player.getQuestManager().getCoopPartners()) {
+                partner.getInventory().addItemParamDatas(items, ActionReason.DailyTaskGuest);
+                partner.getBattlePassManager()
+                        .triggerMission(WatcherTriggerType.TRIGGER_DAILY_TASK, 0, 1);
+                partner.save();
+            }
         }
 
         /*

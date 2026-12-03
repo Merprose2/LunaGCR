@@ -346,6 +346,7 @@ public class GameQuest {
 
         ReputationRequests.rewardCompletion(this);
         this.save();
+        this.getOwner().getQuestManager().shareFinishedQuest(subQuestId);
         Grasscutter.getLogger().debug("Quest {} was completed.", subQuestId);
     }
 
