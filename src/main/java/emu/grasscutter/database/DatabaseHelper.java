@@ -356,6 +356,7 @@ public final class DatabaseHelper {
                     DatabaseManager.getGameDatabase().getCollection("gachas").deleteMany(eq("ownerId", uid));
                     DatabaseManager.getGameDatabase().getCollection("items").deleteMany(eq("ownerId", uid));
                     DatabaseManager.getGameDatabase().getCollection("quests").deleteMany(eq("ownerUid", uid));
+                    DatabaseManager.getGameDatabase().getCollection("group_instances").deleteMany(eq("ownerUid", uid));
                     DatabaseManager.getGameDatabase().getCollection("battlepass").deleteMany(eq("ownerUid", uid));
 
                     // Delete friendships.
@@ -447,6 +448,11 @@ public final class DatabaseHelper {
             } while (checkIfPlayerExists(id));
             character.setUid(id);
         }
+
+        // An earlier player with this UID may have left world state behind (opened chests, solved puzzles).
+        DatabaseManager.getGameDatabase()
+                .getCollection("group_instances")
+                .deleteMany(eq("ownerUid", id));
 
         // Save to database
         DatabaseHelper.saveGameAsync(character);
