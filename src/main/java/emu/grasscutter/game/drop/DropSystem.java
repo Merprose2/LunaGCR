@@ -9,7 +9,6 @@ import emu.grasscutter.game.entity.*;
 import emu.grasscutter.game.inventory.*;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.ActionReason;
-import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.scripts.data.SceneMonster;
 import emu.grasscutter.server.game.*;
 import emu.grasscutter.server.packet.send.*;
@@ -491,15 +490,13 @@ public final class DropSystem extends BaseGameSystem {
 	}
 
     /**
-     * Chest rewards belong to the world's owner. With Co-Op quests on, everyone in a dungeon gets their
-     * own, because the dungeon's quest is then done for all of them.
+     * Chest rewards belong to the world's owner. With Co-Op quests on, everyone in the chest's scene
+     * gets their own.
      */
     private List<Player> getChestRewardPlayers(GameEntity chest) {
         var host = chest.getWorld().getHost();
         var scene = chest.getScene();
-        if (scene.getSceneType() != SceneType.SCENE_DUNGEON || !host.getQuestManager().isCoopQuesting()) {
-            return List.of(host);
-        }
+        if (!host.getQuestManager().isCoopQuesting()) return List.of(host);
         var players = new ArrayList<>(scene.getPlayers());
         if (!players.contains(host)) players.add(host);
         return players;

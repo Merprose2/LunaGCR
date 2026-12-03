@@ -16,6 +16,7 @@ import emu.grasscutter.scripts.constants.EventType;
 import emu.grasscutter.scripts.data.ScriptArgs;
 import emu.grasscutter.server.packet.send.PacketGadgetInteractRsp;
 import emu.grasscutter.utils.Utils;
+import java.util.List;
 
 public final class GadgetGatherObject extends GadgetContent {
     private int itemId;
@@ -151,16 +152,18 @@ public final class GadgetGatherObject extends GadgetContent {
         Scene scene = getGadget().getScene();
         if (scene == null) return;
 
-        EntityItem item =
-                new EntityItem(
-                        scene,
-                        player,
-                        GameData.getItemDataMap().get(this.itemId),
-                        getGadget().getPosition().nearby2d(1f).addY(0.5f),
-                        1,
-                        true);
-
-        scene.addEntity(item);
+        // One drop for whoever picks it up; with Co-Op quests on, one for every player.
+        boolean share = !player.getQuestManager().isCoopQuesting();
+        for (var owner : share ? List.of(player) : List.copyOf(scene.getPlayers())) {
+            scene.addEntity(
+                    new EntityItem(
+                            scene,
+                            owner,
+                            GameData.getItemDataMap().get(this.itemId),
+                            getGadget().getPosition().nearby2d(1f).addY(0.5f),
+                            1,
+                            share));
+        }
     }
 	
 	public boolean requiresBreaking() {
