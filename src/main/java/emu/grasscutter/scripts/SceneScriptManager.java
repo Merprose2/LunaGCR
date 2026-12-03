@@ -1378,6 +1378,17 @@ public class SceneScriptManager {
             return null;
         }
 
+        // A viewpoint is gone for good once the world's owner has viewed it.
+        if (entity.getGadgetData().getType() == EntityType.ViewPoint) {
+            var viewpoint = GameData.getViewCodexByGroupConfig(groupId, g.config_id);
+            var host = getScene().getWorld().getHost();
+            if (viewpoint != null
+                    && host != null
+                    && host.getCodex().getUnlockedView().contains(viewpoint.getId())) {
+                return null;
+            }
+        }
+
         entity.setBlockId(blockId);
         entity.setConfigId(g.config_id);
         entity.setGroupId(groupId);

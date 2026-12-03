@@ -33,7 +33,8 @@ public final class GadgetViewPoint extends GadgetContent {
                         getGadget(),
                         InteractType.InteractType_INTERACT_VIEW));
 
-        return false;
+        // Viewpoints disappear once viewed. A guest's view must not remove the owner's viewpoint.
+        return player == this.getGadget().getScene().getWorld().getHost();
     }
 
     @Override
