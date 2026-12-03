@@ -9,13 +9,17 @@ import emu.grasscutter.server.packet.send.PacketMassiveEntityElementOpBatchNotif
 public class HandlerMassiveEntityElementOpBatchNotify extends PacketHandler {
     @Override
     public void handle(GameSession session, byte[] header, byte[] payload) throws Exception {
-        session
-                .getPlayer()
-                .getScene()
-                .broadcastPacketToOthers(
-                        session.getPlayer(),
-                        new PacketMassiveEntityElementOpBatchNotify(
-                                MassiveEntityElementOpBatchNotifyOuterClass.MassiveEntityElementOpBatchNotify
-                                        .parseFrom(payload)));
+        var player = session.getPlayer();
+        var packet =
+                new PacketMassiveEntityElementOpBatchNotify(
+                        MassiveEntityElementOpBatchNotifyOuterClass.MassiveEntityElementOpBatchNotify
+                                .parseFrom(payload));
+
+        // In Co-Op the caster needs it back too: otherwise water they freeze only freezes for others.
+        if (player.getWorld().isMultiplayer()) {
+            player.getScene().broadcastPacket(packet);
+        } else {
+            player.getScene().broadcastPacketToOthers(player, packet);
+        }
     }
 }
