@@ -46,7 +46,11 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
     // Set of open states that are never unlocked, whether they fulfill the conditions or not.
     // (Previously blocked 48 = OPEN_STATE_LIMIT_REGION_GLOBAL, which also gates the co-op UI — so
     // co-op could never unlock client-side for a real player. Un-blacklisted so co-op is reachable.)
-    public static final Set<Integer> BLACKLIST_OPEN_STATES = Set.of();
+    public static final Set<Integer> BLACKLIST_OPEN_STATES =
+            Set.of(
+                    // Miliastra Wonderland, which the server does not support: opening it locks up the
+                    // client. 6113 is the unlock itself, the others are its sub-features.
+                    6105, 6107, 6108, 6113);
 
     public static final Set<Integer> IGNORED_OPEN_STATES =
             Set.of(
@@ -91,6 +95,11 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
      **********/
     public void onPlayerLogin() {
         this.restoreTaishanMansionPuzzle();
+
+        // Lock blacklisted states again on accounts that already had them unlocked.
+        BLACKLIST_OPEN_STATES.stream()
+                .filter(state -> this.getOpenState(state) != 0)
+                .forEach(state -> this.setOpenState(state, 0, false));
 
         // Try unlocking open states on player login. This handles accounts where unlock conditions were
         // already met before certain open state unlocks were implemented.
