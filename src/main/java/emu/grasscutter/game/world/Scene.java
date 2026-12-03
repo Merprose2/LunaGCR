@@ -2,6 +2,7 @@ package emu.grasscutter.game.world;
 
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.GameData;
+import emu.grasscutter.game.props.EntityType;
 import emu.grasscutter.data.GameDepot;
 import emu.grasscutter.data.binout.SceneNpcBornEntry;
 import emu.grasscutter.data.binout.routes.Route;
@@ -1743,7 +1744,19 @@ public class Scene {
 		 * whether an equivalent script/runtime gadget already exists nearby.
 		 */
 		if (entry.getGadgetId() > 0) {
-			return this.isMissingScriptSpawn(entry) && !this.hasEquivalentScriptGadget(entry);
+			if (!this.isMissingScriptSpawn(entry) || this.hasEquivalentScriptGadget(entry)) {
+				return false;
+			}
+			/*
+			 * An opened one-time chest is withheld from its script group, so it looks "missing" here;
+			 * the static data must not bring it back.
+			 */
+			var gadgetData = GameData.getGadgetDataMap().get(entry.getGadgetId());
+			return !(entry.getGroup() != null
+					&& gadgetData != null
+					&& gadgetData.getType() == EntityType.Chest
+					&& this.getScriptManager()
+							.isOneoffChestOpened(entry.getGroup().getGroupId(), entry.getConfigId()));
 		}
 
 		return false;

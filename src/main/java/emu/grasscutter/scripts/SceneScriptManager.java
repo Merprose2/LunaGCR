@@ -1336,6 +1336,16 @@ public class SceneScriptManager {
         return scriptMonsterSpawnService;
     }
 
+    /** Whether a one-time world chest of this group was already opened, so it must not come back. */
+    public boolean isOneoffChestOpened(int groupId, int configId) {
+        var group = getGroupInstanceById(groupId);
+        if (group == null) group = cachedSceneGroupsInstances.get(groupId);
+        if (group == null) group = DatabaseHelper.loadGroupInstance(groupId, scene.getWorld().getHost());
+        return group != null
+                && (Integer.valueOf(ScriptGadgetState.ChestOpened).equals(group.getCachedGadgetStates().get(configId))
+                        || group.getDeadEntities().contains(configId));
+    }
+
     public EntityGadget createGadget(int groupId, int blockId, SceneGadget g) {
         return createGadget(groupId, blockId, g, g.state);
     }
