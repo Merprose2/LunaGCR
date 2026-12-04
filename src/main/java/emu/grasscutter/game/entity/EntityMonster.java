@@ -268,6 +268,9 @@ public class EntityMonster extends GameEntity {
         }
 
         player.getInventory().addItem(gatherData.getGatherItem(), ActionReason.SubfieldDrop);
+        var caught = gatherData.getGatherItem();
+        player.getQuestManager()
+                .shareItem(caught.getItemId(), caught.getCount(), ActionReason.SubfieldDrop);
 
         player.sendPacket(
                 new emu.grasscutter.server.packet.send.PacketGadgetInteractRsp(

@@ -229,6 +229,7 @@ public class FishingManager {
 
             if (fData != null && fData.getItemId() > 0) {
                 player.getInventory().addItem(new GameItem(fData.getItemId(), 1), ActionReason.SubfieldDrop);
+                player.getQuestManager().shareItem(fData.getItemId(), 1, ActionReason.SubfieldDrop);
             }
 
             EntityMonster caughtFish = this.hookedFish;

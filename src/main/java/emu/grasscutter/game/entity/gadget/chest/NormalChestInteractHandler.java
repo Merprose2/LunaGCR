@@ -31,6 +31,14 @@ public class NormalChestInteractHandler implements ChestInteractHandler {
         var mora = chestReward.getMora() * (1 + (player.getWorldLevel() - 1) * 0.5);
         player.getInventory().addItem(202, (int) mora);
 
+        // The items below are shared when they are picked up.
+        for (var partner : player.getQuestManager().getCoopPartners()) {
+            if (partner.getScene() != player.getScene()) continue;
+            partner.earnExp(chestReward.getAdvExp());
+            partner.getInventory().addItem(201, chestReward.getResin());
+            partner.getInventory().addItem(202, (int) mora);
+        }
+
         for (int i = 0; i < chestReward.getContent().size(); i++) {
             var item = chestReward.getContent().get(i);
             if (!isChestItem(item.getItemId())) continue;

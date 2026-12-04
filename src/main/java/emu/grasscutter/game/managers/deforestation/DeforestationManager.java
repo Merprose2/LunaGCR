@@ -82,6 +82,7 @@ public class DeforestationManager extends BasePlayerManager {
             if (record.canHarvest(now)
                     && player.getInventory().addItem(itemId, 1, ActionReason.HitTreeDrop)) {
                 record.harvest(now);
+                player.getQuestManager().shareItem(itemId, 1, ActionReason.HitTreeDrop);
             }
         }
     }

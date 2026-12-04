@@ -111,6 +111,11 @@ public class EntityItem extends EntityBaseGadget {
         // already gone at this point, so the client must ALWAYS get its GadgetInteractRsp -
         // otherwise its interact lock waits for a reply that never comes and the next pickups lag.
         player.getInventory().addItem(item, ActionReason.SubfieldDrop);
+        // Drops with an owner exist once per player already; orbs are used up by whoever takes them.
+        if (this.isShare() && !this.getItemData().isUseOnGain()) {
+            player.getQuestManager()
+                    .shareItem(this.getItemData().getId(), this.getCount(), ActionReason.SubfieldDrop);
+        }
         if (!this.isShare()) { // not shared drop
             player.sendPacket(new PacketGadgetInteractRsp(this, InteractType.InteractType_INTERACT_PICK_ITEM));
         } else {

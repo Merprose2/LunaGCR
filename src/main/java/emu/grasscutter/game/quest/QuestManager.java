@@ -1,5 +1,7 @@
 package emu.grasscutter.game.quest;
 
+import emu.grasscutter.game.props.ActionReason;
+import emu.grasscutter.game.inventory.GameItem;
 import static emu.grasscutter.GameConstants.DEBUG;
 import static emu.grasscutter.config.Configuration.*;
 
@@ -807,6 +809,14 @@ public final class QuestManager extends BasePlayerManager {
         return List.copyOf(this.getPlayer().getWorld().getPlayers()).stream()
                 .filter(other -> other != this.getPlayer())
                 .toList();
+    }
+
+    /** With Co-Op quests on: the others in the scene also get an item this player picked up. */
+    public void shareItem(int itemId, int count, ActionReason reason) {
+        for (var partner : this.getCoopPartners()) {
+            if (partner.getScene() != this.getPlayer().getScene()) continue;
+            partner.getInventory().addItem(new GameItem(itemId, count), reason);
+        }
     }
 
     /**
