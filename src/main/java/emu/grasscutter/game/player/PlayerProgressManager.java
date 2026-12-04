@@ -9,9 +9,11 @@ import emu.grasscutter.data.binout.ScenePointEntry;
 import emu.grasscutter.data.excels.OpenStateData;
 import emu.grasscutter.data.excels.OpenStateData.OpenStateCondType;
 import emu.grasscutter.database.DatabaseHelper;
+import emu.grasscutter.game.entity.EntityGadget;
 import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.quest.enums.*;
 import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
+import emu.grasscutter.scripts.constants.ScriptGadgetState;
 import emu.grasscutter.scripts.data.ScriptArgs;
 import emu.grasscutter.server.packet.send.*;
 import java.util.ArrayList;
@@ -31,6 +33,8 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
      ******************************************************************************************************************
      *****************************************************************************************************************/
 
+    private static final int CECILIA_GARDEN_POINT = 50;
+    private static final int ZHOU_FORMULA_POINT = 107;
     private static final int TAISHAN_MANSION_POINT = 131;
     private static final int TAISHAN_MANSION_PUZZLE = 133103015;
     private static final int TAISHAN_MANSION_BYPASS_SUITE = 6;
@@ -124,9 +128,13 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
         }
     }
 
-    /** Taishan Mansion's waypoint may only be unlocked by the client once its water puzzle is done. */
+    /** A domain locked by a puzzle may only be unlocked by the client once that puzzle is done. */
     public boolean canClientUnlockPoint(int sceneId, int pointId) {
-        if (sceneId != 3 || pointId != TAISHAN_MANSION_POINT) return true;
+        if (sceneId != 3) return true;
+        // These domains open when the monument of their puzzle is activated.
+        if (pointId == CECILIA_GARDEN_POINT) return this.isMonumentActivated(133004088, 342);
+        if (pointId == ZHOU_FORMULA_POINT) return this.isMonumentActivated(133102758, 758006);
+        if (pointId != TAISHAN_MANSION_POINT) return true;
         var scene = player.getScene();
         if (scene != null && scene.getId() == 3 && scene.getScriptManager() != null) {
             var vars = scene.getScriptManager().getVariables(TAISHAN_MANSION_PUZZLE);
@@ -134,6 +142,19 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
         }
         var puzzle = DatabaseHelper.loadGroupInstance(TAISHAN_MANSION_PUZZLE, player);
         return puzzle != null && puzzle.getCachedVariables().getOrDefault("waterlevel2", 0) == 1;
+    }
+
+    private boolean isMonumentActivated(int groupId, int configId) {
+        var scene = player.getScene();
+        if (scene != null
+                && scene.getId() == 3
+                && scene.getEntityByConfigId(configId, groupId) instanceof EntityGadget monument) {
+            return monument.getState() == ScriptGadgetState.GearStart;
+        }
+        var puzzle = DatabaseHelper.loadGroupInstance(groupId, player);
+        return puzzle != null
+                && Integer.valueOf(ScriptGadgetState.GearStart)
+                        .equals(puzzle.getCachedGadgetStates().get(configId));
     }
 
     private void restoreTaishanMansionPuzzle() {
