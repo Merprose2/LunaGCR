@@ -1229,11 +1229,22 @@ public class Scene {
 
         if (target instanceof EntityGadget gadget) {
             if (gadget.getMetaGadget() != null) {
+                // The drops belong to the world's owner, with Seamless Co-Op on to whoever broke it.
+                var breaker = world.getHost();
+                if (breaker.getQuestManager().isCoopQuesting()) {
+                    for (var player : this.getPlayers()) {
+                        if (player.getTeamManager().getActiveTeam().stream()
+                                .anyMatch(avatar -> avatar.getId() == attackerId)) breaker = player;
+                    }
+                }
                 world
                         .getServer()
                         .getDropSystem()
                         .handleChestDrop(
-                                gadget.getMetaGadget().drop_id, gadget.getMetaGadget().drop_count, gadget);
+                                gadget.getMetaGadget().drop_id,
+                                gadget.getMetaGadget().drop_count,
+                                gadget,
+                                breaker);
             }
         }
 

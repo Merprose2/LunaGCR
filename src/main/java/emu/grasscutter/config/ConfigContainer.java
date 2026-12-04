@@ -378,6 +378,11 @@ public class ConfigContainer {
              * same step. Loot, gathered items, waypoints, statues and commission rewards are shared, and
              * guests can do their own quests in the world where its owner's quests leave room. */
             public boolean coop = false;
+            /**
+             * With {@link #coop} on: what one player loots (drops, chests, gathering) is given to
+             * everyone. Off, it belongs to whoever takes it.
+             */
+            public boolean sharedLoot = true;
         }
 		
         public static class BirthdayMailOptions {

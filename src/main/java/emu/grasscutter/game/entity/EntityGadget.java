@@ -384,7 +384,7 @@ public class EntityGadget extends EntityBaseGadget {
         }
     }
 
-    /** With Seamless Co-Op on, what one player gathers is also given to the others in the scene. */
+    /** With Shared Loot on, what one player gathers is also given to the others in the scene. */
     private void shareGathered(Player gatherer, @Nullable String oculusKey) {
         int itemId =
                 switch (getContent()) {
@@ -394,8 +394,7 @@ public class EntityGadget extends EntityBaseGadget {
                 };
         if (itemId <= 0 || !gatherer.getQuestManager().isCoopQuesting()) return;
         if (oculusKey == null) this.markCollectedBy(gatherer);
-        for (var partner : gatherer.getQuestManager().getCoopPartners()) {
-            if (partner.getScene() != getScene()) continue;
+        for (var partner : gatherer.getQuestManager().getLootPartners()) {
             // An Oculus counts once per player, in whichever world it was collected.
             if (oculusKey != null) {
                 if (partner.getPlayerProgress().hasCollectedOculus(oculusKey)) continue;

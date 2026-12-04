@@ -811,10 +811,22 @@ public final class QuestManager extends BasePlayerManager {
                 .toList();
     }
 
-    /** With Seamless Co-Op on: the others in the scene also get an item this player picked up. */
+    /** Whether loot is shared: Seamless Co-Op with Shared Loot on. */
+    public boolean isSharingLoot() {
+        return GAME_OPTIONS.questing.sharedLoot && this.isCoopQuesting();
+    }
+
+    /** With Shared Loot on: the other players in the scene, who also get what this player loots. */
+    public List<Player> getLootPartners() {
+        if (!this.isSharingLoot()) return List.of();
+        return this.getCoopPartners().stream()
+                .filter(other -> other.getScene() == this.getPlayer().getScene())
+                .toList();
+    }
+
+    /** With Shared Loot on: the others in the scene also get an item this player picked up. */
     public void shareItem(int itemId, int count, ActionReason reason) {
-        for (var partner : this.getCoopPartners()) {
-            if (partner.getScene() != this.getPlayer().getScene()) continue;
+        for (var partner : this.getLootPartners()) {
             partner.getInventory().addItem(new GameItem(itemId, count), reason);
         }
     }

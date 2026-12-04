@@ -436,7 +436,7 @@ public final class DropSystem extends BaseGameSystem {
 							.getPlayers();
 
 			if (!players.isEmpty()
-					&& !players.get(0).getQuestManager().isCoopQuesting()) {
+					&& !players.get(0).getQuestManager().isSharingLoot()) {
 				dropItems(
 						items,
 						ActionReason.MonsterDie,
@@ -444,7 +444,7 @@ public final class DropSystem extends BaseGameSystem {
 						players.get(0),
 						true);
 			} else {
-				// With Seamless Co-Op on, every player gets their own drops.
+				// With Shared Loot on, every player gets their own drops.
 				for (Player player : List.copyOf(players)) {
 					dropItems(
 							copyOf(items),
@@ -493,20 +493,22 @@ public final class DropSystem extends BaseGameSystem {
 	}
 
     /**
-     * Chest rewards belong to the world's owner. With Seamless Co-Op on, everyone in the chest's scene
-     * gets their own, unless they already got this one-time chest before. It then counts as opened in
-     * their own world too.
+     * Chest rewards belong to whoever opens it. With Shared Loot on, everyone in the chest's scene
+     * gets their own, unless they already had that chest.
      */
-    private List<Player> claimChestRewards(GameEntity chest) {
+    private List<Player> claimChestRewards(GameEntity chest, Player opener) {
         var host = chest.getWorld().getHost();
+        if (!opener.getQuestManager().isCoopQuesting()) return List.of(opener);
+
         var players = new ArrayList<Player>();
-        players.add(host);
-        if (!host.getQuestManager().isCoopQuesting()) return players;
         for (var player : List.copyOf(chest.getScene().getPlayers())) {
-            if (player == host) continue;
+            if (player != opener && !opener.getQuestManager().isSharingLoot()) continue;
             if (chest instanceof EntityGadget gadget) {
-                if (gadget.isCollectedBy(player)) continue;
-                gadget.markCollectedBy(player);
+                // For the owner the chest itself remembers that it was opened.
+                if (player != host) {
+                    if (gadget.isCollectedBy(player)) continue;
+                    gadget.markCollectedBy(player);
+                }
                 if (gadget.getContent() instanceof GadgetChest) {
                     ProgressTriggers.onChestOpened(
                             player, gadget.getGadgetId(), chest.getScene().getId(), chest.getPosition());
@@ -518,6 +520,11 @@ public final class DropSystem extends BaseGameSystem {
     }
 
     public boolean handleChestDrop(int chestDropId, int dropCount, GameEntity bornFrom) {
+        return this.handleChestDrop(chestDropId, dropCount, bornFrom, bornFrom.getWorld().getHost());
+    }
+
+    public boolean handleChestDrop(
+            int chestDropId, int dropCount, GameEntity bornFrom, Player opener) {
         if (!dropTable.containsKey(chestDropId)) {
             // SB-34: some chest drops (e.g. the Radiant Spincrystals, 2192xxxx) exist only in the
             // server drop table (Server/DropTableExcelConfigData.json). Without this fallback the
@@ -527,7 +534,7 @@ public final class DropSystem extends BaseGameSystem {
             List<GameItem> serverItems = new ArrayList<>();
             processDrop(serverData, dropCount, serverItems);
             if (serverItems.isEmpty()) return false;
-            for (var player : this.claimChestRewards(bornFrom)) {
+            for (var player : this.claimChestRewards(bornFrom, opener)) {
                 var rewards = serverItems;
                 if (player != bornFrom.getWorld().getHost()) {
                     rewards = new ArrayList<>();
@@ -540,7 +547,7 @@ public final class DropSystem extends BaseGameSystem {
         var dropData = dropTable.get(chestDropId);
         List<GameItem> groundItems = new ArrayList<>();
         if (dropData.isFallToGround()) processDrop(dropData, dropCount, groundItems);
-        for (var player : this.claimChestRewards(bornFrom)) {
+        for (var player : this.claimChestRewards(bornFrom, opener)) {
             List<GameItem> items = new ArrayList<>();
             if (!dropData.isFallToGround()) processDrop(dropData, dropCount, items);
             if (dropData.isFallToGround()) {
@@ -553,10 +560,10 @@ public final class DropSystem extends BaseGameSystem {
         return true;
     }
 
-    public boolean handleChestDrop(String dropTag, int level, GameEntity bornFrom) {
+    public boolean handleChestDrop(String dropTag, int level, GameEntity bornFrom, Player opener) {
         int dropId = queryDropData(dropTag, level, chestReward);
         if (dropId == 0) return false;
-        return handleChestDrop(dropId, 1, bornFrom);
+        return handleChestDrop(dropId, 1, bornFrom, opener);
     }
 
     public List<GameItem> rollBossChestRewards(String dropTag, int monsterId, int worldLevel) {

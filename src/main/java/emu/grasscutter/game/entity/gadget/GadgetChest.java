@@ -33,7 +33,7 @@ public class GadgetChest extends GadgetContent {
     /**
      * @return Whether we should remove the gadget.
      */
-    public boolean onInteract(Player player, GadgetInteractReq req) {
+    public synchronized boolean onInteract(Player player, GadgetInteractReq req) {
         // If bigWorldScript enabled, use new drop system.
         if (Grasscutter.getConfig().server.game.enableScriptInBigWorld) {
             SceneGadget chest = getGadget().getMetaGadget();
@@ -44,13 +44,28 @@ public class GadgetChest extends GadgetContent {
                     return claimScriptedBossReward(player, req, chest, dropSystem);
                 } else if (chest.drop_tag != null || chest.chest_drop_id != 0) {
                     // Normal chest drop
-                    // only the owner of the world can open chests.
-                    if (player != player.getWorld().getHost()) return false;
+                    // Only the owner of the world can open chests, with Seamless Co-Op on everyone. A
+                    // guest who already had this chest can only open it for the others.
+                    var quests = player.getQuestManager();
+                    var host = player.getWorld().getHost();
+                    boolean forbidden =
+                            player != host
+                                    && (!quests.isCoopQuesting()
+                                            || (!quests.isSharingLoot() && getGadget().isCollectedBy(player)));
+                    if (forbidden || getGadget().getState() == ScriptGadgetState.ChestOpened) {
+                        player.sendPacket(
+                                new PacketGadgetInteractRsp(
+                                        getGadget().getId(),
+                                        getGadget().getGadgetId(),
+                                        InteractType.InteractType_INTERACT_OPEN_CHEST,
+                                        Retcode.RET_GADGET_NOT_EXIST_VALUE));
+                        return false;
+                    }
                     boolean status = false;
                     if (chest.drop_tag != null) {
-                        status = dropSystem.handleChestDrop(chest.drop_tag, chest.level, getGadget());
+                        status = dropSystem.handleChestDrop(chest.drop_tag, chest.level, getGadget(), player);
                     } else if (chest.chest_drop_id != 0) {
-                        status = dropSystem.handleChestDrop(chest.chest_drop_id, chest.drop_count, getGadget());
+                        status = dropSystem.handleChestDrop(chest.chest_drop_id, chest.drop_count, getGadget(), player);
                     }
 
                     if (status) {
@@ -60,11 +75,19 @@ public class GadgetChest extends GadgetContent {
                                         getGadget(),
                                         InteractType.InteractType_INTERACT_OPEN_CHEST,
                                         InterOpType.InterOpType_INTER_OP_FINISH));
-                        player.sendPacket(
+                        var opened =
                                 new PacketWorldChestOpenNotify(
-                                        getGadget().getGroupId(), player.getSceneId(), chest.config_id));
-                        ProgressTriggers.onChestOpened(
-                                player, getGadget().getGadgetId(), player.getSceneId(), getGadget().getPosition());
+                                        getGadget().getGroupId(), player.getSceneId(), chest.config_id);
+                        player.sendPacket(opened);
+                        if (player != host) host.sendPacket(opened);
+                        // With Seamless Co-Op on, this was done for everyone who got the rewards.
+                        if (!quests.isCoopQuesting()) {
+                            ProgressTriggers.onChestOpened(
+                                    player,
+                                    getGadget().getGadgetId(),
+                                    player.getSceneId(),
+                                    getGadget().getPosition());
+                        }
                         return true;
                     }
                     // if failed, fallback to legacy drop system.

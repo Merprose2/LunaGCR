@@ -142,11 +142,10 @@ public class EntityItem extends EntityBaseGadget {
         }
     }
 
-    /** With Seamless Co-Op on, picking up a drop also picks up the other players' copies of it. */
+    /** With Shared Loot on, picking up a drop also picks up the other players' copies of it. */
     private void takePartnerCopies(Player player) {
         if (this.sourceEntityId == 0) return;
-        for (var partner : player.getQuestManager().getCoopPartners()) {
-            if (partner.getScene() != this.getScene()) continue;
+        for (var partner : player.getQuestManager().getLootPartners()) {
             for (var entity : List.copyOf(this.getScene().getEntities().values())) {
                 if (entity instanceof EntityItem copy
                         && !copy.isShare()
