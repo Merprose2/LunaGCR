@@ -181,6 +181,12 @@ public class GameSession implements GameSessionManager.KcpChannel {
         }
     }
 
+    /** The measured round trip time to the client in milliseconds. */
+    public int getRtt() {
+        var tunnel = this.tunnel;
+        return tunnel == null ? 0 : Math.max(0, tunnel.getSrtt());
+    }
+
     @Override
     public void onConnected(GameSessionManager.KcpTunnel tunnel) {
         this.tunnel = tunnel;

@@ -16,8 +16,8 @@ public class PacketWorldPlayerRTTNotify extends BasePacket {
         for (Player player : world.getPlayers()) {
             proto.addPlayerRttList(
                     PlayerRTTInfo.newBuilder()
-                            .setRtt(10 * 1000 * 1000)
-                    );
+                            .setUid(player.getUid())
+                            .setRtt(player.getSession().getRtt()));
         }
 
         this.setData(proto);
