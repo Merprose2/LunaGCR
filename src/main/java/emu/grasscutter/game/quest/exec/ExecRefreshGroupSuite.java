@@ -13,14 +13,27 @@ public class ExecRefreshGroupSuite extends QuestExecHandler {
     public boolean execute(GameQuest quest, QuestData.QuestExecParam condition, String... paramStr) {
         val sceneId = Integer.parseInt(paramStr[0]);
         val entries = paramStr[1].split(";");
-        val scriptManager = quest.getOwner().getWorld().getSceneById(sceneId).getScriptManager();
+        val scene = quest.getOwner().getWorld().getSceneById(sceneId);
+        val scriptManager = scene.getScriptManager();
+        val guestGroups = scene.getGuestQuestGroups();
 
         boolean result = true;
         for (var entry : entries) {
             val entryArray = entry.split(",");
             val groupId = Integer.parseInt(entryArray[0]);
             val suiteId = Integer.parseInt(entryArray[1]);
+            val claimed =
+                    guestGroups.claim(
+                            quest.getOwner(), "suite:" + groupId + ":" + suiteId + ":" + quest.getSubQuestId());
             if (isGuest(quest)) {
+                recordGroupSuite(quest, sceneId, groupId, suiteId);
+                if (claimed) guestGroups.show(quest.getOwner(), groupId, suiteId);
+                continue;
+            }
+            guestGroups.takeOver(groupId);
+            if (!claimed && scriptManager.getGroupInstanceById(groupId) != null
+                    && scriptManager.getGroupInstanceById(groupId).getActiveSuiteId() == suiteId) {
+                // A guest on the same step was faster.
                 recordGroupSuite(quest, sceneId, groupId, suiteId);
                 continue;
             }

@@ -36,8 +36,15 @@ public class ExecRefreshGroupSuiteRandom extends QuestExecHandler {
                 val suiteId = Integer.parseInt(entryArray[randomSuiteIndex]);
                 if (isGuest(quest)) {
                     recordGroupSuite(quest, sceneId, groupId, suiteId);
+                    if (scene.getGuestQuestGroups()
+                            .claim(quest.getOwner(), "random:" + groupId + ":" + quest.getSubQuestId())) {
+                        scene.getGuestQuestGroups().show(quest.getOwner(), groupId, suiteId);
+                    }
                     continue;
                 }
+                scene.getGuestQuestGroups()
+                        .claim(quest.getOwner(), "random:" + groupId + ":" + quest.getSubQuestId());
+                scene.getGuestQuestGroups().takeOver(groupId);
 
                 if (!scriptManager.refreshGroupSuite(groupId, suiteId, quest)) {
                     result = false;

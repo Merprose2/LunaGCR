@@ -19,7 +19,9 @@ public class ExecUnregisterDynamicGroup extends QuestExecHandler {
 
         Grasscutter.getLogger().debug("Unregistering group {}", groupId);
 
-        if (!isGuest(quest) && !scene.unregisterDynamicGroup(groupId)) {
+        if (isGuest(quest)) {
+            scene.getGuestQuestGroups().unregister(quest.getOwner(), groupId);
+        } else if (!scene.unregisterDynamicGroup(groupId)) {
             return false;
         }
 

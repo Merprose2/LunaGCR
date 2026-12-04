@@ -895,15 +895,33 @@ public class ScriptLib {
 		return returnValue;
 	}
 
+    /**
+     * The world owner's quest state. With Co-Op quests on, a step that only a guest is on counts as
+     * active too, unless the owner's quests use the group that asks.
+     */
+    private int getWorldQuestState(int questId) {
+        var scene = getSceneScriptManager().getScene();
+        var quest = scene.getWorld().getHost().getQuestManager().getQuestById(questId);
+        var state = quest == null ? QuestState.QUEST_STATE_NONE : quest.getState();
+        if (state != QuestState.QUEST_STATE_UNFINISHED
+                && scene.getWorld().getHost().getQuestManager().isCoopQuesting()) {
+            int groupId = this.getCurrentGroup().map(group -> group.id).orElse(0);
+            for (var player : scene.getPlayers()) {
+                if (player == scene.getWorld().getHost()) continue;
+                var guestQuest = player.getQuestManager().getQuestById(questId);
+                if (guestQuest != null
+                        && guestQuest.getState() == QuestState.QUEST_STATE_UNFINISHED
+                        && scene.getGuestQuestGroups().isFree(player, groupId)) {
+                    return QuestState.QUEST_STATE_UNFINISHED.getValue();
+                }
+            }
+        }
+        return state.getValue();
+    }
+
     public int GetHostQuestState(int questId) {
         logger.debug("[LUA] Call GetHostQuestState with {}", questId);
-        val player = getSceneScriptManager().getScene().getWorld().getHost();
-        val quest = player.getQuestManager().getQuestById(questId);
-        if (quest == null) {
-            return QuestState.QUEST_STATE_NONE.getValue();
-        }
-
-        return quest.getState().getValue();
+        return this.getWorldQuestState(questId);
     }
 
     public int GetHuntingMonsterExtraSuiteIndexVec() {
@@ -942,13 +960,7 @@ public class ScriptLib {
     public int GetQuestState(int entityId, int questId) {
         logger.debug("[LUA] Call GetQuestState with {} {}", entityId, questId);
 
-        val player = getSceneScriptManager().getScene().getWorld().getHost();
-        val quest = player.getQuestManager().getQuestById(questId);
-        if (quest == null) {
-            return QuestState.QUEST_STATE_NONE.getValue();
-        }
-
-        return quest.getState().getValue();
+        return this.getWorldQuestState(questId);
     }
 
     public int GetRegionConfigId(LuaTable var1) {

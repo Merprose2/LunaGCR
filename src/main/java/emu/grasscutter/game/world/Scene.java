@@ -95,6 +95,7 @@ public class Scene {
     // domains / Spiral Abyss / tower, which use getChallenge()/setChallenge(), are never affected.
     @Getter private final SceneGalleryManager galleryManager = new SceneGalleryManager(this);
     @Getter private final Map<Long, FatherChallenge> fatherChallenges = new ConcurrentHashMap<>();
+    @Getter private final GuestQuestGroups guestQuestGroups = new GuestQuestGroups(this);
 
     public static long fatherChallengeKey(int groupId, int index) {
         return (((long) groupId) << 32) | (index & 0xFFFFFFFFL);
@@ -719,6 +720,7 @@ public class Scene {
 
         getPlayers().remove(player);
         this.galleryManager.onPlayerLeave(player);
+        this.guestQuestGroups.onPlayerLeft(player);
 		if (getPlayers().isEmpty()) {
 			this.goldenWolflordWeatherActive = false;
 		}

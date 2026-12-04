@@ -13,7 +13,6 @@ public class ExecNotifyGroupLua extends QuestExecHandler {
 
     @Override
     public boolean execute(GameQuest quest, QuestData.QuestExecParam condition, String... paramStr) {
-        if (isGuest(quest)) return true;
         val sceneId = Integer.parseInt(paramStr[0]);
         val groupId = Integer.parseInt(paramStr[1]);
 
@@ -23,6 +22,11 @@ public class ExecNotifyGroupLua extends QuestExecHandler {
         if (scene.getId() != sceneId) {
             return false;
         }
+        val guestGroups = scene.getGuestQuestGroups();
+        if (isGuest(quest) && !guestGroups.isFree(quest.getOwner(), groupId)) return true;
+        if (!guestGroups.claim(
+                quest.getOwner(),
+                "lua:" + groupId + ":" + quest.getSubQuestId() + ":" + quest.getState())) return true;
         scene.runWhenFinished(
                 () -> {
                     val eventType =

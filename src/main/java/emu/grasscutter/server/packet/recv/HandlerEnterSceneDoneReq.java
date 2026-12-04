@@ -78,7 +78,13 @@ public class HandlerEnterSceneDoneReq extends PacketHandler {
         var questOwner = player.getWorld().getHost() != null ? player.getWorld().getHost() : player;
         var questGroupSuites = questOwner.getQuestManager().getSceneGroupSuite(player.getSceneId());
         if (player == questOwner || player.getScene().getPlayerCount() == 1) {
+            questGroupSuites.forEach(
+                    suite -> player.getScene().getGuestQuestGroups().takeOver(suite.getGroup()));
             player.getScene().loadGroupForQuest(questGroupSuites);
+        }
+        if (player != questOwner) {
+            var guestSuites = player.getQuestManager().getSceneGroupSuite(player.getSceneId());
+            player.getScene().getGuestQuestGroups().showAll(player, guestSuites);
         }
 
         Grasscutter.getLogger().trace(

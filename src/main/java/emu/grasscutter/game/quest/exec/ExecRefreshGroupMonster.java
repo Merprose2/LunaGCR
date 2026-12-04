@@ -10,8 +10,11 @@ public class ExecRefreshGroupMonster extends QuestExecHandler {
 
     @Override
     public boolean execute(GameQuest quest, QuestData.QuestExecParam condition, String... paramStr) {
-        if (isGuest(quest)) return true;
         var groupId = Integer.parseInt(paramStr[0]);
+        var guestGroups = quest.getOwner().getScene().getGuestQuestGroups();
+        if (isGuest(quest) && !guestGroups.isFree(quest.getOwner(), groupId)) return true;
+        if (!guestGroups.claim(
+                quest.getOwner(), "monster:" + groupId + ":" + quest.getSubQuestId())) return true;
 
         return quest.getOwner().getScene().getScriptManager().refreshGroupMonster(groupId);
     }
