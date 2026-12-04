@@ -517,6 +517,18 @@ public class SceneScriptManager {
         return null;
     }
 
+    /** Reads a group's script without adding the group to the scene. */
+    public SceneGroup findGroup(int groupId) {
+        for (var block : getBlocks().values()) {
+            this.getScene().loadBlock(block);
+            var group = block.groups.get(groupId);
+            if (group == null) continue;
+            if (group.init_config == null) group.load(this.getScene().getId());
+            return group;
+        }
+        return null;
+    }
+
     public SceneGroupInstance getGroupInstanceById(int groupId) {
         return sceneGroupsInstances.getOrDefault(groupId, null);
     }
@@ -1338,6 +1350,10 @@ public class SceneScriptManager {
 
     /** Whether a one-time world chest of this group was already opened, so it must not come back. */
     public boolean isOneoffChestOpened(int groupId, int configId) {
+        var host = scene.getWorld().getHost();
+        if (host != null && host.getPlayerProgress().hasCollectedInCoop(scene.getId(), groupId, configId)) {
+            return true;
+        }
         var group = getGroupInstanceById(groupId);
         if (group == null) group = cachedSceneGroupsInstances.get(groupId);
         if (group == null) group = DatabaseHelper.loadGroupInstance(groupId, scene.getWorld().getHost());

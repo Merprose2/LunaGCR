@@ -10,6 +10,7 @@ import java.util.Objects;
 public final class ExecSetGameTimeLocked extends QuestExecHandler {
     @Override
     public boolean execute(GameQuest quest, QuestExecParam condition, String... paramStr) {
+        if (isGuest(quest)) return true;
         var isLocked = Objects.equals(condition.getParam()[0], "1");
         quest.getOwner().getWorld().lockTime(isLocked);
 

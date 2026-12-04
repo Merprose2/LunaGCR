@@ -19,6 +19,13 @@ public class ExecRegisterDynamicGroup extends QuestExecHandler {
         var scene = quest.getOwner().getWorld().getSceneById(sceneId);
         if (scene == null) return false;
 
+        if (isGuest(quest)) {
+            var group = scene.getScriptManager().findGroup(groupId);
+            if (group == null || group.init_config == null) return false;
+            recordGroupSuite(quest, sceneId, groupId, group.init_config.suite);
+            return true;
+        }
+
         int suiteId = scene.loadDynamicGroup(groupId);
         if (suiteId == -1) return false;
 

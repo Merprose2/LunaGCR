@@ -13,6 +13,7 @@ public class ExecNotifyGroupLua extends QuestExecHandler {
 
     @Override
     public boolean execute(GameQuest quest, QuestData.QuestExecParam condition, String... paramStr) {
+        if (isGuest(quest)) return true;
         val sceneId = Integer.parseInt(paramStr[0]);
         val groupId = Integer.parseInt(paramStr[1]);
 

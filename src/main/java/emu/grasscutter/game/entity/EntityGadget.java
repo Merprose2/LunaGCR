@@ -1,5 +1,6 @@
 package emu.grasscutter.game.entity;
 
+import emu.grasscutter.database.DatabaseHelper;
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.binout.config.ConfigEntityGadget;
@@ -274,7 +275,42 @@ public class EntityGadget extends EntityBaseGadget {
     public boolean isCollectedOculus() {
         String key = getOculusKey();
         Player host = getScene().getWorld().getHost();
-        return key != null && host != null && host.getPlayerProgress().hasCollectedOculus(key);
+        if (host == null) return false;
+        var progress = host.getPlayerProgress();
+        return (key != null && progress.hasCollectedOculus(key))
+                || progress.hasCollectedInCoop(getScene().getId(), getGroupId(), getConfigId());
+    }
+
+    /** Whether this is a chest or pickup of the open world that a player can only get once. */
+    public boolean isOneTimeLoot() {
+        return metaGadget != null
+                && metaGadget.isOneoff
+                && (metaGadget.persistent || metaGadget.point_type != 0)
+                && metaGadget.boss_chest == null
+                && getGroupId() > 0
+                && getConfigId() > 0
+                && getScene().getSceneType() == SceneType.SCENE_WORLD;
+    }
+
+    /** Whether the player already got this one-time loot, in Co-Op or in their own world. */
+    public boolean isCollectedBy(Player player) {
+        if (!this.isOneTimeLoot()) return false;
+        if (player.getPlayerProgress()
+                .hasCollectedInCoop(getScene().getId(), getGroupId(), getConfigId())) {
+            return true;
+        }
+        var group = DatabaseHelper.loadGroupInstance(getGroupId(), player);
+        return group != null
+                && (group.getDeadEntities().contains(getConfigId())
+                        || Integer.valueOf(ScriptGadgetState.ChestOpened)
+                                .equals(group.getCachedGadgetStates().get(getConfigId())));
+    }
+
+    public void markCollectedBy(Player player) {
+        if (!this.isOneTimeLoot()) return;
+        player.getPlayerProgress()
+                .markCollectedInCoop(getScene().getId(), getGroupId(), getConfigId());
+        player.save();
     }
 
     @Override
@@ -295,6 +331,20 @@ public class EntityGadget extends EntityBaseGadget {
 
         String oculusKey = getOculusKey();
         if (oculusKey == null) {
+            // A guest cannot take a one-time pickup again that they already have.
+            if (player != getScene().getWorld().getHost()
+                    && (getContent() instanceof GadgetGatherObject
+                            || getContent() instanceof GadgetGatherPoint)
+                    && player.getQuestManager().isCoopQuesting()
+                    && this.isCollectedBy(player)) {
+                player.sendPacket(
+                        new PacketGadgetInteractRsp(
+                                getId(),
+                                getGadgetId(),
+                                InteractTypeOuterClass.InteractType.InteractType_INTERACT_GATHER,
+                                RetcodeOuterClass.Retcode.RET_GADGET_NOT_EXIST_VALUE));
+                return;
+            }
             if (getContent().onInteract(player, interactReq)) {
                 this.shareGathered(player, null);
                 // Collectible gather objects (oculi, flowers, local specialties) are picked up,
@@ -330,13 +380,17 @@ public class EntityGadget extends EntityBaseGadget {
                     case GadgetGatherPoint point -> point.getItemId();
                     case null, default -> 0;
                 };
-        if (itemId <= 0) return;
+        if (itemId <= 0 || !gatherer.getQuestManager().isCoopQuesting()) return;
+        if (oculusKey == null) this.markCollectedBy(gatherer);
         for (var partner : gatherer.getQuestManager().getCoopPartners()) {
             if (partner.getScene() != getScene()) continue;
             // An Oculus counts once per player, in whichever world it was collected.
             if (oculusKey != null) {
                 if (partner.getPlayerProgress().hasCollectedOculus(oculusKey)) continue;
                 partner.getPlayerProgress().markOculusCollected(oculusKey);
+            } else {
+                if (this.isCollectedBy(partner)) continue;
+                this.markCollectedBy(partner);
             }
             partner.getInventory().addItem(new GameItem(itemId, 1), ActionReason.Gather);
             if (oculusKey != null) partner.save();

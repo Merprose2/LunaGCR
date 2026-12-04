@@ -34,6 +34,10 @@ public class ExecRefreshGroupSuiteRandom extends QuestExecHandler {
             if (entryArray.length > 1) {
                 val randomSuiteIndex = random.nextInt(1, entryArray.length);
                 val suiteId = Integer.parseInt(entryArray[randomSuiteIndex]);
+                if (isGuest(quest)) {
+                    recordGroupSuite(quest, sceneId, groupId, suiteId);
+                    continue;
+                }
 
                 if (!scriptManager.refreshGroupSuite(groupId, suiteId, quest)) {
                     result = false;

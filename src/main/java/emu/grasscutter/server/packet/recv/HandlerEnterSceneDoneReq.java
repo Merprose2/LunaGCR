@@ -74,8 +74,12 @@ public class HandlerEnterSceneDoneReq extends PacketHandler {
         player.getScene().loadNpcForPlayerEnter(player);
 
         // notify client to load the npc for quest
-        var questGroupSuites = player.getQuestManager().getSceneGroupSuite(player.getSceneId());
-        player.getScene().loadGroupForQuest(questGroupSuites);
+        // The world follows its owner's quests; a guest's must not change it.
+        var questOwner = player.getWorld().getHost() != null ? player.getWorld().getHost() : player;
+        var questGroupSuites = questOwner.getQuestManager().getSceneGroupSuite(player.getSceneId());
+        if (player == questOwner || player.getScene().getPlayerCount() == 1) {
+            player.getScene().loadGroupForQuest(questGroupSuites);
+        }
 
         Grasscutter.getLogger().trace(
                 "Loaded Scene {} Quest(s) Groupsuite(s): {}",

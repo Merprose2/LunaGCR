@@ -1,5 +1,7 @@
 package emu.grasscutter.game.drop;
 
+import emu.grasscutter.game.player.ProgressTriggers;
+import emu.grasscutter.game.entity.gadget.GadgetChest;
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.*;
 import emu.grasscutter.data.common.DropItemData;
@@ -492,14 +494,26 @@ public final class DropSystem extends BaseGameSystem {
 
     /**
      * Chest rewards belong to the world's owner. With Co-Op quests on, everyone in the chest's scene
-     * gets their own.
+     * gets their own, unless they already got this one-time chest before. It then counts as opened in
+     * their own world too.
      */
-    private List<Player> getChestRewardPlayers(GameEntity chest) {
+    private List<Player> claimChestRewards(GameEntity chest) {
         var host = chest.getWorld().getHost();
-        var scene = chest.getScene();
-        if (!host.getQuestManager().isCoopQuesting()) return List.of(host);
-        var players = new ArrayList<>(scene.getPlayers());
-        if (!players.contains(host)) players.add(host);
+        var players = new ArrayList<Player>();
+        players.add(host);
+        if (!host.getQuestManager().isCoopQuesting()) return players;
+        for (var player : List.copyOf(chest.getScene().getPlayers())) {
+            if (player == host) continue;
+            if (chest instanceof EntityGadget gadget) {
+                if (gadget.isCollectedBy(player)) continue;
+                gadget.markCollectedBy(player);
+                if (gadget.getContent() instanceof GadgetChest) {
+                    ProgressTriggers.onChestOpened(
+                            player, gadget.getGadgetId(), chest.getScene().getId(), chest.getPosition());
+                }
+            }
+            players.add(player);
+        }
         return players;
     }
 
@@ -513,7 +527,7 @@ public final class DropSystem extends BaseGameSystem {
             List<GameItem> serverItems = new ArrayList<>();
             processDrop(serverData, dropCount, serverItems);
             if (serverItems.isEmpty()) return false;
-            for (var player : this.getChestRewardPlayers(bornFrom)) {
+            for (var player : this.claimChestRewards(bornFrom)) {
                 var rewards = serverItems;
                 if (player != bornFrom.getWorld().getHost()) {
                     rewards = new ArrayList<>();
@@ -524,7 +538,7 @@ public final class DropSystem extends BaseGameSystem {
             return true;
         }
         var dropData = dropTable.get(chestDropId);
-        for (var player : this.getChestRewardPlayers(bornFrom)) {
+        for (var player : this.claimChestRewards(bornFrom)) {
             List<GameItem> items = new ArrayList<>();
             processDrop(dropData, dropCount, items);
             if (dropData.isFallToGround()) {

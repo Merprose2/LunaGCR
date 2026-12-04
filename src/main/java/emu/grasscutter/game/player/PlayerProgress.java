@@ -26,6 +26,21 @@ public class PlayerProgress {
         collectedOculi.add(key);
     }
 
+    /**
+     * One-time chests and pickups this player got in Co-Op, as scene:group:config. They do not come
+     * back in the player's own world, whose groups never saw them being taken.
+     */
+    private Set<String> collectedInCoop = ConcurrentHashMap.newKeySet();
+
+    public boolean hasCollectedInCoop(int sceneId, int groupId, int configId) {
+        return !collectedInCoop.isEmpty()
+                && collectedInCoop.contains(sceneId + ":" + groupId + ":" + configId);
+    }
+
+    public void markCollectedInCoop(int sceneId, int groupId, int configId) {
+        collectedInCoop.add(sceneId + ":" + groupId + ":" + configId);
+    }
+
     /*
      * A list of dungeon IDs which have been completed.
      * This only applies to one-time dungeons.

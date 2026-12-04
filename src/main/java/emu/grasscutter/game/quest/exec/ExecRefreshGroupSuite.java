@@ -20,6 +20,10 @@ public class ExecRefreshGroupSuite extends QuestExecHandler {
             val entryArray = entry.split(",");
             val groupId = Integer.parseInt(entryArray[0]);
             val suiteId = Integer.parseInt(entryArray[1]);
+            if (isGuest(quest)) {
+                recordGroupSuite(quest, sceneId, groupId, suiteId);
+                continue;
+            }
 
             if (!scriptManager.refreshGroupSuite(groupId, suiteId, quest)) {
                 result = false;
