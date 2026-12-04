@@ -542,7 +542,9 @@ public class SceneScriptManager {
         if (instance == null) {
             instance = DatabaseHelper.loadGroupInstance(groupId, scene.getWorld().getHost());
             if (instance != null) {
-                cachedSceneGroupsInstances.put(groupId, instance);
+                // Another thread may have loaded the group meanwhile; there must be one copy of it.
+                var other = cachedSceneGroupsInstances.putIfAbsent(groupId, instance);
+                if (other != null) return other;
                 this.cachedSceneGroupsInstances.get(groupId).setCached(false);
                 this.cachedSceneGroupsInstances.get(groupId).setLuaGroup(getGroupById(groupId));
             }
@@ -774,9 +776,11 @@ public class SceneScriptManager {
             this.cachedSceneGroupsInstances.get(group.id).setCached(false);
             this.cachedSceneGroupsInstances.get(group.id).setLuaGroup(group);
         } else {
-            var instance = new SceneGroupInstance(group, getScene().getWorld().getHost());
+            var instance =
+                    this.cachedSceneGroupsInstances.computeIfAbsent(
+                            group.id,
+                            id -> new SceneGroupInstance(group, getScene().getWorld().getHost()));
             this.sceneGroupsInstances.put(group.id, instance);
-            this.cachedSceneGroupsInstances.put(group.id, instance);
             this.cachedSceneGroupsInstances.get(group.id).setCached(false);
             this.cachedSceneGroupsInstances.get(group.id).setLuaGroup(group);
             instance.save(); // Save the instance

@@ -77,6 +77,20 @@ public final class SceneGroupInstance {
         return (state == null) ? g.state : state;
     }
 
+    /** Adds the progress of a second saved copy of this group. */
+    public void merge(SceneGroupInstance other) {
+        this.deadEntities.addAll(other.deadEntities);
+        other.cachedGadgetStates.forEach(
+                (id, state) -> {
+                    if (state == emu.grasscutter.scripts.constants.ScriptGadgetState.ChestOpened) {
+                        this.cachedGadgetStates.put(id, state);
+                    } else {
+                        this.cachedGadgetStates.putIfAbsent(id, state);
+                    }
+                });
+        other.cachedVariables.forEach(this.cachedVariables::putIfAbsent);
+    }
+
     public void save() {
         DatabaseHelper.saveGroupInstance(this);
     }

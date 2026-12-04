@@ -59,9 +59,29 @@ public final class GuestQuestGroups {
                         .noneMatch(suite -> suite.getGroup() == groupId);
     }
 
-    /** The owner's quests now use the group, so it is no longer put back. */
-    public void takeOver(int groupId) {
+    /**
+     * The owner's quests now use the group, so it is no longer put back. Call this after the owner's
+     * quest recorded the group: until then, a guest's quest can still add it.
+     */
+    public synchronized void takeOver(int groupId) {
         this.shown.remove(groupId);
+    }
+
+    /** Loads a group for the owner's quest, which keeps it from being put back. */
+    public synchronized int registerForOwner(GameQuest quest, int groupId) {
+        int suite = this.scene.loadDynamicGroup(groupId);
+        if (suite == -1) return -1;
+        quest
+                .getMainQuest()
+                .getQuestGroupSuites()
+                .add(
+                        QuestGroupSuite.of()
+                                .scene(this.scene.getId())
+                                .group(groupId)
+                                .suite(suite)
+                                .build());
+        this.takeOver(groupId);
+        return suite;
     }
 
     public void showAll(Player guest, Collection<QuestGroupSuite> suites) {
@@ -76,7 +96,7 @@ public final class GuestQuestGroups {
                 });
     }
 
-    public void show(Player guest, int groupId, int suite) {
+    public synchronized void show(Player guest, int groupId, int suite) {
         if (suite <= 0 || guest.getScene() != this.scene || !this.isFree(guest, groupId)) return;
         this.save(guest, groupId);
         this.scene.getScriptManager().refreshGroupSuite(groupId, suite);
@@ -91,7 +111,7 @@ public final class GuestQuestGroups {
     }
 
     /** Adds a group that is only loaded while a quest needs it. */
-    public void register(Player guest, int groupId) {
+    public synchronized void register(Player guest, int groupId) {
         if (guest.getScene() != this.scene
                 || !this.isFree(guest, groupId)
                 || this.scene.getScriptManager().getGroupInstanceById(groupId) != null) return;
@@ -115,8 +135,13 @@ public final class GuestQuestGroups {
             if (saved.uid() != player.getUid() || !this.shown.remove(groupId, saved)) continue;
 
             // The stored state must be right even if the scene closes now; the rest can follow.
+            if (this.scene.getPlayers().isEmpty()) {
+                var state = this.scene.getScriptManager().getCachedGroupInstances().get(groupId);
+                if (state != null) state.setActiveSuiteId(saved.suite());
+                this.restoreState(groupId, saved);
+                continue;
+            }
             this.restoreState(groupId, saved);
-            if (this.scene.getPlayers().isEmpty()) continue;
             QuestManager.eventExecutor.submit(
                     () -> {
                         try {

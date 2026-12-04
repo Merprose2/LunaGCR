@@ -30,17 +30,18 @@ public class ExecRefreshGroupSuite extends QuestExecHandler {
                 if (claimed) guestGroups.show(quest.getOwner(), groupId, suiteId);
                 continue;
             }
-            guestGroups.takeOver(groupId);
             if (!claimed && scriptManager.getGroupInstanceById(groupId) != null
                     && scriptManager.getGroupInstanceById(groupId).getActiveSuiteId() == suiteId) {
                 // A guest on the same step was faster.
                 recordGroupSuite(quest, sceneId, groupId, suiteId);
+                guestGroups.takeOver(groupId);
                 continue;
             }
 
             if (!scriptManager.refreshGroupSuite(groupId, suiteId, quest)) {
                 result = false;
             }
+            guestGroups.takeOver(groupId);
             scriptManager.getGroupById(groupId).dontUnload = true;
         }
 

@@ -44,11 +44,11 @@ public class ExecRefreshGroupSuiteRandom extends QuestExecHandler {
                 }
                 scene.getGuestQuestGroups()
                         .claim(quest.getOwner(), "random:" + groupId + ":" + quest.getSubQuestId());
-                scene.getGuestQuestGroups().takeOver(groupId);
 
                 if (!scriptManager.refreshGroupSuite(groupId, suiteId, quest)) {
                     result = false;
                 }
+                scene.getGuestQuestGroups().takeOver(groupId);
             }
         }
         return result;

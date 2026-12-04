@@ -26,15 +26,8 @@ public class ExecRegisterDynamicGroup extends QuestExecHandler {
             scene.getGuestQuestGroups().register(quest.getOwner(), groupId);
             return true;
         }
-        scene.getGuestQuestGroups().takeOver(groupId);
-
-        int suiteId = scene.loadDynamicGroup(groupId);
+        int suiteId = scene.getGuestQuestGroups().registerForOwner(quest, groupId);
         if (suiteId == -1) return false;
-
-        quest
-                .getMainQuest()
-                .getQuestGroupSuites()
-                .add(QuestGroupSuite.of().scene(sceneId).group(groupId).suite(suiteId).build());
 
         Grasscutter.getLogger()
                 .debug("Registered group {}, suite {} in scene {}", groupId, suiteId, scene.getId());

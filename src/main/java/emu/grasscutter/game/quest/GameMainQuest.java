@@ -18,6 +18,7 @@ import emu.grasscutter.server.packet.send.*;
 import emu.grasscutter.utils.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import lombok.*;
 import org.bson.types.ObjectId;
@@ -55,7 +56,7 @@ public class GameMainQuest {
         this.timeVar =
                 new long[] {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // theoretically max is 10 here
         this.state = ParentQuestState.PARENT_QUEST_STATE_NONE;
-        this.questGroupSuites = new ArrayList<>();
+        this.questGroupSuites = new CopyOnWriteArrayList<>();
         addAllChildQuests();
     }
 
@@ -91,6 +92,11 @@ public class GameMainQuest {
         if (this.childQuests != null && !(this.childQuests instanceof ConcurrentHashMap)) {
             this.childQuests = new ConcurrentHashMap<>(this.childQuests);
         }
+        // Co-op partners' quests read this list too.
+        this.questGroupSuites =
+                this.questGroupSuites == null
+                        ? new CopyOnWriteArrayList<>()
+                        : new CopyOnWriteArrayList<>(this.questGroupSuites);
     }
 
     public int getQuestVar(int i) {

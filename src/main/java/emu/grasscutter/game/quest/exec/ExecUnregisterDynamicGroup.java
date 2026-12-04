@@ -31,6 +31,9 @@ public class ExecUnregisterDynamicGroup extends QuestExecHandler {
                 .getQuestGroupSuites()
                 .removeIf(gs -> gs.getGroup() == groupId && gs.getScene() == scene.getId());
 
+        // This runs after the finished step was saved.
+        quest.getMainQuest().save();
+
         Grasscutter.getLogger().debug("Unregistered group {} in scene {}", groupId, scene.getId());
 
         return true;

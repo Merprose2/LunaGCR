@@ -726,9 +726,23 @@ public final class DatabaseHelper {
     }
 
     public static SceneGroupInstance loadGroupInstance(int groupId, Player owner) {
-        return DatabaseManager.getGameDatastore()
-                .find(SceneGroupInstance.class)
-                .filter(Filters.and(Filters.eq("ownerUid", owner.getUid()), Filters.eq("groupId", groupId)))
-                .first();
+        var saved =
+                DatabaseManager.getGameDatastore()
+                        .find(SceneGroupInstance.class)
+                        .filter(
+                                Filters.and(
+                                        Filters.eq("ownerUid", owner.getUid()), Filters.eq("groupId", groupId)))
+                        .iterator()
+                        .toList();
+        if (saved.isEmpty()) return null;
+
+        // Two threads could save a new group twice. Keep one copy, with the progress of both.
+        var instance = saved.get(0);
+        if (saved.size() > 1) {
+            saved.stream().skip(1).forEach(instance::merge);
+            DatabaseManager.getGameDatastore().save(instance);
+            saved.stream().skip(1).forEach(DatabaseManager.getGameDatastore()::delete);
+        }
+        return instance;
     }
 }
