@@ -1239,12 +1239,17 @@ public class Player implements PlayerHook, FieldFetch {
         // Diagnostics: what was interacted with, and where (to find objects again from the log).
         Grasscutter.getLogger()
                 .info(
-                        "Interact: {} {} (config {}, group {}) at {} - player at {} in scene {}",
+                        "Interact: {} {} (config {}, group {}) at {} - player {} at {} in scene {}",
                         target.getClass().getSimpleName(),
-                        target instanceof emu.grasscutter.game.entity.EntityGadget g ? g.getGadgetId() : 0,
+                        target instanceof emu.grasscutter.game.entity.EntityGadget g
+                                ? g.getGadgetId()
+                                : target instanceof emu.grasscutter.game.entity.EntityItem drop
+                                        ? drop.getItemData().getId()
+                                        : 0,
                         target.getConfigId(),
                         target.getGroupId(),
                         target.getPosition(),
+                        this.getUid(),
                         this.getPosition(),
                         this.getSceneId());
 

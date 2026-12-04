@@ -889,6 +889,7 @@ public class Scene {
             for (int j = 0; j < item.getCount(); j++) {
                 Position pos = bornForm.getPosition().nearby2d(range).addY(0.5f);
                 EntityItem entity = new EntityItem(this, player, itemData, pos, item.getCount(), share);
+                entity.setSourceEntityId(bornForm.getId());
                 addEntity(entity);
             }
         } else {
@@ -900,6 +901,7 @@ public class Scene {
                             bornForm.getPosition().clone().addY(0.5f),
                             item.getCount(),
                             share);
+            entity.setSourceEntityId(bornForm.getId());
             addEntity(entity);
         }
     }
@@ -980,6 +982,13 @@ public class Scene {
         if (!toRemove.isEmpty()) {
             this.broadcastPacket(new PacketSceneEntityDisappearNotify(toRemove, visionType));
         }
+    }
+
+    /** Removes a drop that is being picked up. False if it was already taken. */
+    public synchronized boolean takeDrop(EntityItem drop) {
+        if (this.getEntities().get(drop.getId()) != drop) return false;
+        this.removeEntity(drop);
+        return true;
     }
 
     public synchronized void replaceEntity(EntityAvatar oldEntity, EntityAvatar newEntity) {

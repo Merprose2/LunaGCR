@@ -538,11 +538,14 @@ public final class DropSystem extends BaseGameSystem {
             return true;
         }
         var dropData = dropTable.get(chestDropId);
+        List<GameItem> groundItems = new ArrayList<>();
+        if (dropData.isFallToGround()) processDrop(dropData, dropCount, groundItems);
         for (var player : this.claimChestRewards(bornFrom)) {
             List<GameItem> items = new ArrayList<>();
-            processDrop(dropData, dropCount, items);
+            if (!dropData.isFallToGround()) processDrop(dropData, dropCount, items);
             if (dropData.isFallToGround()) {
-                dropItems(items, ActionReason.OpenChest, bornFrom, player, false);
+                // The same for everyone, so that one pickup can collect every player's copy.
+                dropItems(copyOf(groundItems), ActionReason.OpenChest, bornFrom, player, false);
             } else {
                 player.getInventory().addItems(items, ActionReason.OpenChest);
             }

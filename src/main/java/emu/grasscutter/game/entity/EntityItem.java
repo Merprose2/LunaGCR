@@ -25,12 +25,16 @@ import emu.grasscutter.net.proto._TrifleGadgetInfoOuterClass._TrifleGadgetInfo;
 import emu.grasscutter.server.packet.send.PacketGadgetInteractRsp;
 import emu.grasscutter.utils.helpers.ProtoHelper;
 import it.unimi.dsi.fastutil.ints.Int2FloatMap;
-import lombok.Getter;
+import java.util.List;
+import lombok.*;
 
 public class EntityItem extends EntityBaseGadget {
     @Getter private final GameItem item;
     @Getter private final long guid;
     @Getter private final boolean share;
+
+    /** What this dropped from; each player's copy of the same drop has the same source. */
+    @Setter private int sourceEntityId;
 
     public EntityItem(Scene scene, Player player, ItemData itemData, Position pos, int count) {
         this(scene, player, itemData, pos, count, true);
@@ -103,7 +107,16 @@ public class EntityItem extends EntityBaseGadget {
             return;
         }
 
-        this.getScene().removeEntity(this);
+        if (!this.getScene().takeDrop(this)) {
+            // Someone else was faster.
+            player.sendPacket(
+                    new PacketGadgetInteractRsp(
+                            this.getId(),
+                            this.getGadgetId(),
+                            InteractType.InteractType_INTERACT_NONE,
+                            Retcode.RET_ENTITY_NOT_EXIST_VALUE));
+            return;
+        }
         GameItem item = new GameItem(this.getItemData(), this.getCount());
 
         // Add to inventory. addItem() returns false for isUseOnGain items (HP/energy orbs etc.):
@@ -111,10 +124,14 @@ public class EntityItem extends EntityBaseGadget {
         // already gone at this point, so the client must ALWAYS get its GadgetInteractRsp -
         // otherwise its interact lock waits for a reply that never comes and the next pickups lag.
         player.getInventory().addItem(item, ActionReason.SubfieldDrop);
-        // Drops with an owner exist once per player already; orbs are used up by whoever takes them.
-        if (this.isShare() && !this.getItemData().isUseOnGain()) {
-            player.getQuestManager()
-                    .shareItem(this.getItemData().getId(), this.getCount(), ActionReason.SubfieldDrop);
+        // Orbs are used up by whoever takes them.
+        if (!this.getItemData().isUseOnGain()) {
+            if (this.isShare()) {
+                player.getQuestManager()
+                        .shareItem(this.getItemData().getId(), this.getCount(), ActionReason.SubfieldDrop);
+            } else {
+                this.takePartnerCopies(player);
+            }
         }
         if (!this.isShare()) { // not shared drop
             player.sendPacket(new PacketGadgetInteractRsp(this, InteractType.InteractType_INTERACT_PICK_ITEM));
@@ -122,6 +139,28 @@ public class EntityItem extends EntityBaseGadget {
             this.getScene()
                     .broadcastPacket(
                             new PacketGadgetInteractRsp(this, InteractType.InteractType_INTERACT_PICK_ITEM));
+        }
+    }
+
+    /** With Seamless Co-Op on, picking up a drop also picks up the other players' copies of it. */
+    private void takePartnerCopies(Player player) {
+        if (this.sourceEntityId == 0) return;
+        for (var partner : player.getQuestManager().getCoopPartners()) {
+            if (partner.getScene() != this.getScene()) continue;
+            for (var entity : List.copyOf(this.getScene().getEntities().values())) {
+                if (entity instanceof EntityItem copy
+                        && !copy.isShare()
+                        && copy.sourceEntityId == this.sourceEntityId
+                        && copy.getItemData().getId() == this.getItemData().getId()
+                        && copy.isFor(partner)
+                        && this.getScene().takeDrop(copy)) {
+                    partner.getInventory()
+                            .addItem(
+                                    new GameItem(copy.getItemData(), copy.getCount()),
+                                    ActionReason.SubfieldDrop);
+                    break;
+                }
+            }
         }
     }
 
