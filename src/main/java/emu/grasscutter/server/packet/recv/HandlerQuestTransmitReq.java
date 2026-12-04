@@ -13,11 +13,15 @@ public class HandlerQuestTransmitReq extends PacketHandler {
     @Override
     public void handle(GameSession session, byte[] header, byte[] payload) throws Exception {
         var req = QuestTransmitReq.parseFrom(payload);
-        var mainQuest = session.getPlayer().getQuestManager().getMainQuestById(req.getQuestId() / 100);
+        var questManager = session.getPlayer().getQuestManager();
+        var mainQuest = questManager.getMainQuestById(req.getQuestId() / 100);
+        if (mainQuest == null) {
+            mainQuest = questManager.getHostQuests().getMainQuestOfStep(req.getQuestId());
+        }
 
         var posAndRot = new ArrayList<Position>();
         boolean result = false;
-        if (mainQuest.hasTeleportPosition(req.getQuestId(), posAndRot)) {
+        if (mainQuest != null && mainQuest.hasTeleportPosition(req.getQuestId(), posAndRot)) {
             var sceneId =
                     GameData.getTeleportDataMap()
                             .get(req.getQuestId())

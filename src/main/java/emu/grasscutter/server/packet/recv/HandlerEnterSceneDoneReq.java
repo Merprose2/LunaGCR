@@ -109,6 +109,8 @@ public class HandlerEnterSceneDoneReq extends PacketHandler {
             worldOwner.getDailyTaskManager().updateActiveGroups(player.getScene());
         }
 
+        player.getQuestManager().getHostQuests().queueSync();
+
         // Reset timer for sending player locations
         player.resetSendPlayerLocTime();
 

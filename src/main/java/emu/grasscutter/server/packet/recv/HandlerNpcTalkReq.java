@@ -22,7 +22,9 @@ public class HandlerNpcTalkReq extends PacketHandler {
                     Retcode.RET_OPEN_STATE_NOT_OPEN));
             return;
         }
-        player.getTalkManager().triggerTalkAction(req.getTalkId(), req.getEntityId());
+        if (!player.getQuestManager().getHostQuests().onTalk(req.getTalkId(), req.getEntityId())) {
+            player.getTalkManager().triggerTalkAction(req.getTalkId(), req.getEntityId());
+        }
         session.send(new PacketNpcTalkRsp(req.getNpcEntityId(), req.getTalkId(), req.getEntityId()));
     }
 }

@@ -29,6 +29,7 @@ public final class QuestManager extends BasePlayerManager {
     @Getter private final Player player;
 
     @Getter private final Int2ObjectMap<GameMainQuest> mainQuests;
+    @Getter private final HostQuestView hostQuests;
     @Getter private Int2ObjectMap<int[]> acceptProgressLists;
     @Getter private final List<Integer> loggedQuests;
 
@@ -57,6 +58,7 @@ public final class QuestManager extends BasePlayerManager {
         super(player);
 
         this.player = player;
+        this.hostQuests = new HostQuestView(player);
         // Quest events run on the quest event thread while login, commands and packets run on
         // session threads; both change these maps, so they must not be plain hash maps.
         this.mainQuests = Int2ObjectMaps.synchronize(new Int2ObjectOpenHashMap<>());
@@ -489,6 +491,7 @@ public final class QuestManager extends BasePlayerManager {
                             if (inside) this.getPlayer().onEnterRegion(region);
                         }
                     });
+            this.hostQuests.checkRegions();
         } catch (Exception e) {
             Grasscutter.getLogger().debug("Quest region check failed", e);
         }
@@ -864,6 +867,27 @@ public final class QuestManager extends BasePlayerManager {
                         }
                     });
         }
+    }
+
+    /** A quest of this player changed: updates what guests see of the host's quests. */
+    void onQuestsChanged() {
+        this.hostQuests.queueSync();
+        this.getCoopPartners()
+                .forEach(partner -> partner.getQuestManager().getHostQuests().queueSync());
+    }
+
+    boolean isWaitingForTalk(int talkId) {
+        if (this.isWaitingFor(QuestContent.QUEST_CONTENT_COMPLETE_TALK, talkId)) return true;
+        var id = String.valueOf(talkId);
+        return this.getActiveMainQuests().stream()
+                .flatMap(mainQuest -> mainQuest.getActiveQuests().stream())
+                .filter(quest -> quest.getQuestData() != null)
+                .flatMap(quest -> quest.getQuestData().getFinishCond().stream())
+                .anyMatch(
+                        cond ->
+                                cond.getType() == QuestContent.QUEST_CONTENT_COMPLETE_ANY_TALK
+                                        && cond.getParamStr() != null
+                                        && List.of(cond.getParamStr().split(",")).contains(id));
     }
 
     private boolean isWaitingFor(QuestContent type, int id) {

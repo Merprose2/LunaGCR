@@ -383,6 +383,11 @@ public class ConfigContainer {
              * everyone. Off, it belongs to whoever takes it.
              */
             public boolean sharedLoot = true;
+            /**
+             * With {@link #coop} on: guests see the host's quests they are not on and can help with them
+             * while they are in the host's world. Their own progress in those quests does not change.
+             */
+            public boolean hostQuests = false;
         }
 		
         public static class BirthdayMailOptions {

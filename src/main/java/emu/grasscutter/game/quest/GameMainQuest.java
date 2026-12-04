@@ -142,7 +142,8 @@ public class GameMainQuest {
     }
 
     public void triggerQuestVarAction(int index, int value) {
-        var questManager = this.getQuestManager();
+        var questManager = this.getOwner().getQuestManager();
+        questManager.onQuestsChanged();
         questManager.queueEvent(QuestCond.QUEST_COND_QUEST_VAR_EQUAL, index, value);
         questManager.queueEvent(QuestCond.QUEST_COND_QUEST_VAR_GREATER, index, value);
         questManager.queueEvent(QuestCond.QUEST_COND_QUEST_VAR_LESS, index, value);

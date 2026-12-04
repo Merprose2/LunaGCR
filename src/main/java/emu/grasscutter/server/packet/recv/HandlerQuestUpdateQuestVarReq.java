@@ -21,6 +21,12 @@ public class HandlerQuestUpdateQuestVarReq extends PacketHandler {
         if (mainQuest == null && subQuest != null) {
             mainQuest = subQuest.getMainQuest();
         }
+        // A step of the host that is only shown to this guest changes the host's quest.
+        var hostQuest = questManager.getHostQuests().getMainQuestOfStep(req.getQuestId());
+        if (hostQuest == null && mainQuest == null) {
+            hostQuest = questManager.getHostQuests().getMainQuest(req.getParentQuestId());
+        }
+        if (hostQuest != null) mainQuest = hostQuest;
 
         if (mainQuest == null) {
             session.send(new PacketQuestUpdateQuestVarRsp(req, Retcode.RET_QUEST_NOT_EXIST));

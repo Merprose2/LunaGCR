@@ -153,7 +153,7 @@ public final class TalkManager extends BasePlayerManager {
 	}
 
 	/** Records a talk another player in the Co-Op world finished, without its effects on the world. */
-	private void completeSharedTalk(int talkId) {
+	public void completeSharedTalk(int talkId) {
 		var player = this.getPlayer();
 		var talkData = GameData.getTalkConfigDataMap().get(talkId);
 		if (talkData != null) {

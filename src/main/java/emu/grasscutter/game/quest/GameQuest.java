@@ -181,6 +181,7 @@ public class GameQuest {
         var questManager = this.getOwner().getQuestManager();
         var questId = this.getSubQuestId();
         var state = this.getState().getValue();
+        questManager.onQuestsChanged();
 
         questManager.queueEvent(QuestCond.QUEST_COND_STATE_EQUAL, questId, state, 0, 0, 0);
         questManager.queueEvent(QuestCond.QUEST_COND_STATE_NOT_EQUAL, questId, state, 0, 0, 0);
