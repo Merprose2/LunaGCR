@@ -896,7 +896,7 @@ public class ScriptLib {
 	}
 
     /**
-     * The world owner's quest state. With Co-Op quests on, a step that only a guest is on counts as
+     * The world owner's quest state. With Seamless Co-Op on, a step that only a guest is on counts as
      * active too, unless the owner's quests use the group that asks.
      */
     private int getWorldQuestState(int questId) {

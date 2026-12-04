@@ -152,7 +152,7 @@ public final class GadgetGatherObject extends GadgetContent {
         Scene scene = getGadget().getScene();
         if (scene == null) return;
 
-        // One drop for whoever picks it up; with Co-Op quests on, one for every player.
+        // One drop for whoever picks it up; with Seamless Co-Op on, one for every player.
         boolean share = !player.getQuestManager().isCoopQuesting();
         for (var owner : share ? List.of(player) : List.copyOf(scene.getPlayers())) {
             scene.addEntity(

@@ -794,7 +794,7 @@ public final class QuestManager extends BasePlayerManager {
         return true;
     }
 
-    /** Whether this player is in a Co-Op world on a server with Co-Op quests on. */
+    /** Whether this player is in a Co-Op world on a server with Seamless Co-Op on. */
     public boolean isCoopQuesting() {
         var world = this.getPlayer().getWorld();
         return world != null
@@ -803,7 +803,7 @@ public final class QuestManager extends BasePlayerManager {
                 && this.isQuestingEnabled();
     }
 
-    /** With Co-Op quests on: the other players in this player's Co-Op world. */
+    /** With Seamless Co-Op on: the other players in this player's Co-Op world. */
     public List<Player> getCoopPartners() {
         if (!this.isCoopQuesting()) return List.of();
         return List.copyOf(this.getPlayer().getWorld().getPlayers()).stream()
@@ -811,7 +811,7 @@ public final class QuestManager extends BasePlayerManager {
                 .toList();
     }
 
-    /** With Co-Op quests on: the others in the scene also get an item this player picked up. */
+    /** With Seamless Co-Op on: the others in the scene also get an item this player picked up. */
     public void shareItem(int itemId, int count, ActionReason reason) {
         for (var partner : this.getCoopPartners()) {
             if (partner.getScene() != this.getPlayer().getScene()) continue;
@@ -820,7 +820,7 @@ public final class QuestManager extends BasePlayerManager {
     }
 
     /**
-     * With Co-Op quests on: the other players in this player's Co-Op world who have an unfinished
+     * With Seamless Co-Op on: the other players in this player's Co-Op world who have an unfinished
      * step waiting for the given talk or scene.
      */
     public List<Player> getCoopQuestPartners(QuestContent type, int id) {
@@ -830,7 +830,7 @@ public final class QuestManager extends BasePlayerManager {
     }
 
     /**
-     * With Co-Op quests on: finishes the step for everyone in the world who is on it too, however it was
+     * With Seamless Co-Op on: finishes the step for everyone in the world who is on it too, however it was
      * finished. This ends by itself, a step that is already finished does nothing.
      */
     void shareFinishedQuest(int subQuestId) {

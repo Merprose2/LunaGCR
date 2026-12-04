@@ -358,7 +358,7 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
         }
     }
 
-    /** With Co-Op quests on, a waypoint or statue someone activates is activated for everyone. */
+    /** With Seamless Co-Op on, a waypoint or statue someone activates is activated for everyone. */
     public void shareTransPoint(int sceneId, int pointId) {
         for (var partner : this.player.getQuestManager().getCoopPartners()) {
             var progress = partner.getProgressManager();

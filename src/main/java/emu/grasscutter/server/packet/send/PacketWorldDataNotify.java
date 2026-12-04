@@ -13,7 +13,7 @@ public class PacketWorldDataNotify extends BasePacket {
         super(PacketOpcodes.WorldDataNotify);
 
         int worldLevel = world.getWorldLevel();
-        // Most story talks are single-player only, so with Co-Op quests on the world is announced as
+        // Most story talks are single-player only, so with Seamless Co-Op on the world is announced as
         // a single-player one.
         boolean coopQuests = GAME_OPTIONS.questing.enabled && GAME_OPTIONS.questing.coop;
         int isMp = world.isMultiplayer() && !coopQuests ? 1 : 0;

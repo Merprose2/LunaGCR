@@ -554,7 +554,50 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
         }
     }
 
+    /**
+     * In Seamless Co-Op the client manages its party as if it were alone, so the saved team is edited
+     * and as much of it as fits is brought into the shared world.
+     */
+    private void deploySavedTeamInCoop() {
+        this.getMpTeam()
+            .copyFrom(this.getCurrentSinglePlayerTeamInfo(), this.getMaxTeamSize());
+    }
+
+    private synchronized void setupAvatarTeamInCoop(int teamId, List<Long> list) {
+        TeamInfo teamInfo = this.getTeams().get(teamId);
+        if (teamInfo == null) {
+            teamId = this.getCurrentTeamId();
+            teamInfo = this.getTeams().get(teamId);
+        } else {
+            boolean isCurrentTeam = teamId == this.getCurrentTeamId();
+            var avatars = new LinkedHashSet<Integer>();
+            for (long guid : list) {
+                var avatar = this.getPlayer().getAvatars().getAvatarByGuid(guid);
+                if (avatar != null) avatars.add(avatar.getAvatarId());
+            }
+            if (avatars.size() == list.size()
+                && avatars.size() <= GAME_OPTIONS.avatarLimits.singlePlayerTeam
+                && !(avatars.isEmpty() && isCurrentTeam)) {
+                teamInfo.getAvatars().clear();
+                teamInfo.getAvatars().addAll(avatars);
+                this.getPlayer().sendPacket(new PacketAvatarTeamUpdateNotify(this.getPlayer()));
+                if (isCurrentTeam) {
+                    this.deploySavedTeamInCoop();
+                    this.updateTeamEntities(null);
+                }
+                this.getPlayer().save();
+            }
+        }
+        // Always answer, also when nothing changed: the client waits for it.
+        this.getPlayer().sendPacket(new PacketSetUpAvatarTeamRsp(this.getPlayer(), teamId, teamInfo));
+    }
+
     public synchronized void setupAvatarTeam(int teamId, List<Long> list) {
+		if (list != null && this.getPlayer().isInMultiplayer()) {
+			this.setupAvatarTeamInCoop(teamId, list);
+			return;
+		}
+
 		if (list == null
 				|| list.size() > this.getMaxTeamSize()
 				|| this.getPlayer().isInMultiplayer()) {
@@ -614,6 +657,10 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
         if (list.size() == 0
             || list.size() > this.getMaxTeamSize()
             || !this.getPlayer().isInMultiplayer()) {
+            if (this.getPlayer().isInMultiplayer()) {
+                this.getPlayer()
+                    .sendPacket(new PacketChangeMpTeamAvatarRsp(this.getPlayer(), this.getMpTeam()));
+            }
             return;
         }
 
@@ -623,7 +670,8 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
         for (Long aLong : list) {
             Avatar avatar = this.getPlayer().getAvatars().getAvatarByGuid(aLong);
             if (avatar == null || newTeam.contains(avatar)) {
-
+                this.getPlayer()
+                    .sendPacket(new PacketChangeMpTeamAvatarRsp(this.getPlayer(), teamInfo));
                 return;
             }
             newTeam.add(avatar);
@@ -859,10 +907,13 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
 
         TeamInfo teamInfo = this.getTeams().get(teamId);
         if (teamInfo == null || teamInfo.getAvatars().size() == 0) {
+            // Still answer, or the client waits forever.
+            this.getPlayer().sendPacket(new PacketChooseCurAvatarTeamRsp(this.getCurrentTeamId()));
             return;
         }
 
         this.setCurrentTeamId(teamId);
+        if (this.getPlayer().isInMultiplayer()) this.deploySavedTeamInCoop();
         this.updateTeamEntities(new PacketChooseCurAvatarTeamRsp(teamId));
     }
 

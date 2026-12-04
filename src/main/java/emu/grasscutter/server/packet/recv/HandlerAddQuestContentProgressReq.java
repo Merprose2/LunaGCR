@@ -18,7 +18,7 @@ public class HandlerAddQuestContentProgressReq extends PacketHandler {
         var type = QuestContent.getContentTriggerByValue(req.getContentType());
         if (type != null) {
             var questManager = session.getPlayer().getQuestManager();
-            // Co-Op quests: a finished scene also counts for partners who are on the same step. Look
+            // Seamless Co-Op: a finished scene also counts for partners who are on the same step. Look
             // them up first, the event itself can move everyone on.
             var partners =
                     type == QuestContent.QUEST_CONTENT_FINISH_PLOT

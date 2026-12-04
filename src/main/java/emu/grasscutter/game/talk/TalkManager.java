@@ -140,7 +140,7 @@ public final class TalkManager extends BasePlayerManager {
 		questManager.queueEvent(QUEST_CONTENT_COMPLETE_TALK, talkId);
 		questManager.queueEvent(QUEST_COND_COMPLETE_TALK, talkId);
 
-		// Co-Op quests: the talk also counts for partners who are on the same step, and starts the
+		// Seamless Co-Op: the talk also counts for partners who are on the same step, and starts the
 		// quests it starts for everyone who can accept them.
 		var sameStep = questManager.getCoopQuestPartners(QUEST_CONTENT_COMPLETE_TALK, talkId);
 		for (var partner : questManager.getCoopPartners()) {

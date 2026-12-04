@@ -9,7 +9,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * With Co-Op quests on, a guest can be on a step the world's owner is not on. The groups that step
+ * With Seamless Co-Op on, a guest can be on a step the world's owner is not on. The groups that step
  * needs are then added to the owner's world, unless the owner's own quests use them, and put back
  * the way they were once the guest leaves the scene.
  */

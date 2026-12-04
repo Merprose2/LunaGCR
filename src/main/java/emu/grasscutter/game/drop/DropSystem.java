@@ -444,7 +444,7 @@ public final class DropSystem extends BaseGameSystem {
 						players.get(0),
 						true);
 			} else {
-				// With Co-Op quests on, every player gets their own drops.
+				// With Seamless Co-Op on, every player gets their own drops.
 				for (Player player : List.copyOf(players)) {
 					dropItems(
 							copyOf(items),
@@ -493,7 +493,7 @@ public final class DropSystem extends BaseGameSystem {
 	}
 
     /**
-     * Chest rewards belong to the world's owner. With Co-Op quests on, everyone in the chest's scene
+     * Chest rewards belong to the world's owner. With Seamless Co-Op on, everyone in the chest's scene
      * gets their own, unless they already got this one-time chest before. It then counts as opened in
      * their own world too.
      */

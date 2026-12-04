@@ -372,7 +372,7 @@ public class EntityGadget extends EntityBaseGadget {
         }
     }
 
-    /** With Co-Op quests on, what one player gathers is also given to the others in the scene. */
+    /** With Seamless Co-Op on, what one player gathers is also given to the others in the scene. */
     private void shareGathered(Player gatherer, @Nullable String oculusKey) {
         int itemId =
                 switch (getContent()) {
