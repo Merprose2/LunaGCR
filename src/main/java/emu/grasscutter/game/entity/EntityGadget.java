@@ -359,9 +359,21 @@ public class EntityGadget extends EntityBaseGadget {
             return;
         }
 
-        if (player != getScene().getWorld().getHost()) return;
+        // In someone else's world an Oculus can only be taken with Seamless Co-Op on, and only once.
         var progress = player.getPlayerProgress();
-        synchronized (progress) {
+        boolean guest = player != getScene().getWorld().getHost();
+        if ((guest && !player.getQuestManager().isCoopQuesting())
+                || progress.hasCollectedOculus(oculusKey)) {
+            player.sendPacket(
+                    new PacketGadgetInteractRsp(
+                            getId(),
+                            getGadgetId(),
+                            InteractTypeOuterClass.InteractType.InteractType_INTERACT_GATHER,
+                            RetcodeOuterClass.Retcode.RET_GADGET_NOT_EXIST_VALUE));
+            return;
+        }
+        // Two players can reach for it at once, so this is locked per Oculus, not per player.
+        synchronized (this) {
             if (progress.hasCollectedOculus(oculusKey)) return;
             if (getContent().onInteract(player, interactReq)) {
                 progress.markOculusCollected(oculusKey);
