@@ -203,8 +203,8 @@ public abstract class GameEntity {
             if (pos == null || rot == null) return;
 
             /*
-             * The int motion info lives on an obfuscated field of an obfuscated message, whose name -
-             * and with it the generated accessor - is shuffled by every client build. It is written
+             * The int motion info lives on a field of a message whose name - and with it the
+             * generated accessor - changes with every client build. It is written
              * as raw bytes on SceneEntityInfo's EEDDIJJOCFM number instead of importing that message:
              * field 1 entity id, 2 position and 3 rotation in millimetre units, 4 motion state.
              */

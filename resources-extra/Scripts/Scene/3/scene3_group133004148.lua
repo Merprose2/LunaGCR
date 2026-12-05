@@ -1,6 +1,4 @@
--- Compatibility scene adapter for Amber 42702, not a recovered native 7.1 group.
--- Route, 3-unit coin triggers, batch order and 60-second limit: animepython
--- aebc1c39019698224c4d18c01e88f60c95da3a19 SQ427.lua / Q427ClientConfig.lua / Q427FlyCoins*.lua.
+-- Amber's glider course for quest 42702, written for this server.
 local GROUP = 133004148
 local QUEST = 42702
 local REGION_BASE = 148200

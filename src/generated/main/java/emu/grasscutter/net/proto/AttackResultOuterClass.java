@@ -80,7 +80,7 @@ public final class AttackResultOuterClass {
 
     /**
      * <pre>
-     * Field 14 was named defense_id by the de-obfuscation pass, but it carries 1 and -1 on the wire
+     * Field 14 is easy to mistake for defense_id, but it carries 1 and -1 on the wire
      * while this one carries the entity the hit resolves against
      * </pre>
      *
@@ -827,7 +827,7 @@ public final class AttackResultOuterClass {
     private int defenseId_;
     /**
      * <pre>
-     * Field 14 was named defense_id by the de-obfuscation pass, but it carries 1 and -1 on the wire
+     * Field 14 is easy to mistake for defense_id, but it carries 1 and -1 on the wire
      * while this one carries the entity the hit resolves against
      * </pre>
      *
@@ -2837,7 +2837,7 @@ public final class AttackResultOuterClass {
       private int defenseId_ ;
       /**
        * <pre>
-       * Field 14 was named defense_id by the de-obfuscation pass, but it carries 1 and -1 on the wire
+       * Field 14 is easy to mistake for defense_id, but it carries 1 and -1 on the wire
        * while this one carries the entity the hit resolves against
        * </pre>
        *
@@ -2850,7 +2850,7 @@ public final class AttackResultOuterClass {
       }
       /**
        * <pre>
-       * Field 14 was named defense_id by the de-obfuscation pass, but it carries 1 and -1 on the wire
+       * Field 14 is easy to mistake for defense_id, but it carries 1 and -1 on the wire
        * while this one carries the entity the hit resolves against
        * </pre>
        *
@@ -2866,7 +2866,7 @@ public final class AttackResultOuterClass {
       }
       /**
        * <pre>
-       * Field 14 was named defense_id by the de-obfuscation pass, but it carries 1 and -1 on the wire
+       * Field 14 is easy to mistake for defense_id, but it carries 1 and -1 on the wire
        * while this one carries the entity the hit resolves against
        * </pre>
        *
