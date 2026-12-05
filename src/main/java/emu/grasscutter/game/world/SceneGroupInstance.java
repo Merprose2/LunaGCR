@@ -91,6 +91,16 @@ public final class SceneGroupInstance {
         other.cachedVariables.forEach(this.cachedVariables::putIfAbsent);
     }
 
+    /** Forgets all progress in this group. */
+    public void reset() {
+        this.targetSuiteId = 0;
+        this.activeSuiteId = 0;
+        this.deadEntities.clear();
+        this.cachedGadgetStates.clear();
+        this.cachedVariables.clear();
+        this.luaGroup.variables.forEach(v -> this.cachedVariables.put(v.name, v.value));
+    }
+
     public void save() {
         DatabaseHelper.saveGroupInstance(this);
     }

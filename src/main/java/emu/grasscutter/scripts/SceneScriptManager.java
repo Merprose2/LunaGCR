@@ -289,6 +289,23 @@ public class SceneScriptManager {
         // }
     }
 
+    /**
+     * Puts a loaded group back to its first state, without the progress saved in it.
+     *
+     * @return false if the group is not loaded.
+     */
+    public boolean resetGroup(SceneGroupInstance groupInstance) {
+        var group = groupInstance.getLuaGroup();
+        if (group == null || group.suites == null || groupInstance.isCached()) return false;
+
+        // Scripts can add suites on top of the active one, so take all of them away.
+        group.suites.forEach(suite -> this.removeGroupSuite(group, suite));
+        groupInstance.reset();
+        this.refreshGroup(groupInstance, 0, false);
+        groupInstance.save();
+        return true;
+    }
+
     public int refreshGroup(
             SceneGroupInstance groupInstance, int suiteIndex, boolean excludePrevSuite) {
         return this.refreshGroup(groupInstance, suiteIndex, excludePrevSuite, null);

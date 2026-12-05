@@ -10,7 +10,7 @@ import java.util.List;
 @Command(
         label = "group",
         aliases = {"gr"},
-        usage = {"(refresh) [<groupId>] [<suiteId>]"},
+        usage = {"refresh <groupId> [<suiteId>]", "reset <groupId> [<groupId>...]"},
         permission = "player.group",
         permissionTargeted = "player.group.others")
 public final class GroupCommand implements CommandHandler {
@@ -21,6 +21,11 @@ public final class GroupCommand implements CommandHandler {
             return;
         }
         String cmd = args.remove(0).toLowerCase();
+
+        if (cmd.equals("reset")) {
+            this.reset(sender, targetPlayer, args);
+            return;
+        }
 
         int groupId = 0;
         int suiteId = 0;
@@ -66,6 +71,31 @@ public final class GroupCommand implements CommandHandler {
             default -> {
                 sendUsageMessage(sender);
             }
+        }
+    }
+
+    /** Puts groups back to how a new player finds them: puzzles unsolved, chests closed. */
+    private void reset(Player sender, Player targetPlayer, List<String> args) {
+        if (args.isEmpty()) {
+            sendUsageMessage(sender);
+            return;
+        }
+        var scriptManager = targetPlayer.getScene().getScriptManager();
+        for (String arg : args) {
+            int groupId;
+            try {
+                groupId = Integer.parseInt(arg);
+            } catch (NumberFormatException e) {
+                CommandHandler.sendMessage(sender, translate(sender, "commands.group.invalid_groupid"));
+                return;
+            }
+            var instance = scriptManager.getGroupInstanceById(groupId);
+            if (instance == null || !scriptManager.resetGroup(instance)) {
+                CommandHandler.sendMessage(
+                        sender, "Group " + groupId + " is not loaded. Stand next to it and try again.");
+                continue;
+            }
+            CommandHandler.sendMessage(sender, "Group " + groupId + " reset.");
         }
     }
 }
