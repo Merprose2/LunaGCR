@@ -326,61 +326,74 @@ public final class DatabaseHelper {
     }
 
     public static synchronized void deleteAccount(Account target) {
-        // To delete an account, we need to also delete all the other documents in the database that
-        // reference the account.
-        // This should optimally be wrapped inside a transaction, to make sure an error thrown mid-way
-        // does not leave the
-        // database in an inconsistent state, but unfortunately Mongo only supports that when we have a
-        // replica set ...
-
+        // Mongo only has transactions with a replica set, so a delete is made safe in other ways:
+        // it waits for an online player's logout save, and sweeps a second time afterwards.
         Player player = Grasscutter.getGameServer().getPlayerByAccountId(target.getId());
-
-        // Close session first
-        if (player != null) {
+        boolean online = player != null;
+        if (online) {
             player.getSession().close();
         } else {
             player = getPlayerByAccount(target);
-            if (player == null) return;
         }
-        int uid = player.getUid();
+        int uid = player == null ? 0 : player.getUid();
 
         DatabaseHelper.asyncOperation(
                 () -> {
-                    // Delete data from collections
-                    DatabaseManager.getGameDatabase().getCollection("achievements").deleteMany(eq("uid", uid));
-					DatabaseManager.getGameDatabase().getCollection("dailytasks").deleteMany(eq("ownerUid", uid));
-                    DatabaseManager.getGameDatabase().getCollection("activities").deleteMany(eq("uid", uid));
-                    DatabaseManager.getGameDatabase().getCollection("homes").deleteMany(eq("ownerUid", uid));
-                    DatabaseManager.getGameDatabase().getCollection("mail").deleteMany(eq("ownerUid", uid));
-                    DatabaseManager.getGameDatabase().getCollection("avatars").deleteMany(eq("ownerId", uid));
-                    DatabaseManager.getGameDatabase().getCollection("gachas").deleteMany(eq("ownerId", uid));
-                    DatabaseManager.getGameDatabase().getCollection("items").deleteMany(eq("ownerId", uid));
-                    DatabaseManager.getGameDatabase().getCollection("quests").deleteMany(eq("ownerUid", uid));
-                    DatabaseManager.getGameDatabase().getCollection("group_instances").deleteMany(eq("ownerUid", uid));
-                    DatabaseManager.getGameDatabase().getCollection("battlepass").deleteMany(eq("ownerUid", uid));
+                    if (online) waitForLogout(target.getId());
+                    if (uid != 0) deletePlayerData(uid, true);
 
-                    // Delete friendships.
-                    // Here, we need to make sure to not only delete the deleted account's friendships,
-                    // but also all friendship entries for that account's friends.
-                    DatabaseManager.getGameDatabase()
-                            .getCollection("friendships")
-                            .deleteMany(eq("ownerId", uid));
-                    DatabaseManager.getGameDatabase()
-                            .getCollection("friendships")
-                            .deleteMany(eq("friendId", uid));
-
-                    // Delete the player last.
-                    DatabaseManager.getGameDatastore()
-                            .find(Player.class)
-                            .filter(Filters.eq("id", uid))
-                            .delete();
-
-                    // Finally, delete the account itself.
+                    // Finally, delete the account itself, also when it never had a player.
                     DatabaseManager.getAccountDatastore()
                             .find(Account.class)
                             .filter(Filters.eq("id", target.getId()))
                             .delete();
+
+                    if (uid != 0) {
+                        // A save that was still queued when the player left can write a document back.
+                        try {
+                            Thread.sleep(3000);
+                        } catch (InterruptedException ignored) {
+                            Thread.currentThread().interrupt();
+                        }
+                        deletePlayerData(uid, true);
+                    }
+                    Grasscutter.getLogger().info("[Database] Account {} and player {} deleted.", target.getUsername(), uid);
                 });
+    }
+
+    private static void waitForLogout(String accountId) {
+        for (int i = 0; i < 100 && Grasscutter.getGameServer().getPlayerByAccountId(accountId) != null; i++) {
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /**
+     * Deletes everything saved for a player UID: progress, inventory, quests, world state, mail,
+     * friendships. Used when an account is deleted, and when a new player gets a UID, so nothing of
+     * an earlier player with the same UID carries over.
+     */
+    public static void deletePlayerData(int uid, boolean includingPlayer) {
+        var db = DatabaseManager.getGameDatabase();
+        db.getCollection("achievements").deleteMany(eq("uid", uid));
+        db.getCollection("activities").deleteMany(eq("uid", uid));
+        for (var collection :
+                List.of("dailytasks", "homes", "mail", "quests", "group_instances", "battlepass")) {
+            db.getCollection(collection).deleteMany(eq("ownerUid", uid));
+        }
+        for (var collection : List.of("avatars", "gachas", "items")) {
+            db.getCollection(collection).deleteMany(eq("ownerId", uid));
+        }
+        // Friendships are stored on both sides.
+        db.getCollection("friendships").deleteMany(eq("ownerId", uid));
+        db.getCollection("friendships").deleteMany(eq("friendId", uid));
+        if (includingPlayer) {
+            DatabaseManager.getGameDatastore().find(Player.class).filter(Filters.eq("id", uid)).delete();
+        }
     }
 
     public static <T> Stream<T> getByGameClass(Class<T> classType) {
@@ -449,10 +462,9 @@ public final class DatabaseHelper {
             character.setUid(id);
         }
 
-        // An earlier player with this UID may have left world state behind (opened chests, solved puzzles).
-        DatabaseManager.getGameDatabase()
-                .getCollection("group_instances")
-                .deleteMany(eq("ownerUid", id));
+        // An earlier player with this UID may have left data behind (items, quests, opened chests,
+        // solved puzzles...). A new player starts with none of it.
+        deletePlayerData(id, false);
 
         // Save to database
         DatabaseHelper.saveGameAsync(character);
