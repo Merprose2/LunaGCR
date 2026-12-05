@@ -36,6 +36,29 @@ public class CookingManager extends BasePlayerManager {
         }
     }
 
+    /** "Custodian of Clouds": each cooking spot (quest step) teaches one dish. Values: recipe, recipe item. */
+    private static final Map<Integer, int[]> OFFERING_RECIPES =
+            Map.of(
+                    100902, new int[] {2103, 109410},
+                    100903, new int[] {1101, 109406},
+                    100904, new int[] {2104, 109411});
+
+    /** Gives the recipes of the cooking spots the player has examined, if they don't have them yet. */
+    public void grantOfferingRecipes() {
+        OFFERING_RECIPES.keySet().forEach(this::grantOfferingRecipe);
+    }
+
+    public synchronized void grantOfferingRecipe(int questId) {
+        var recipe = OFFERING_RECIPES.get(questId);
+        if (recipe == null) return;
+        var quest = this.player.getQuestManager().getQuestById(questId);
+        if (quest != null && quest.getState() == QuestState.QUEST_STATE_FINISHED
+                && !this.player.getUnlockedRecipies().containsKey(recipe[0])
+                && this.player.getInventory().getItemById(recipe[1]) == null) {
+            this.player.getInventory().addItem(recipe[1], 1, ActionReason.QuestItem);
+        }
+    }
+
     public void grantJadeParcelsQuestRecipe() {
         var quest = this.player.getQuestManager().getQuestById(1100516);
         var inventory = this.player.getInventory();

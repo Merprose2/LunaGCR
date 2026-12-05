@@ -189,6 +189,10 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
         return this.player.getOpenStates().getOrDefault(openState, 0);
     }
 
+    public boolean isTowerOpen() {
+        return this.player.getLevel() >= TOWER_OPEN_LEVEL || this.getOpenState(OPEN_STATE_TOWER) != 0;
+    }
+
     private void setOpenState(int openState, int value, boolean sendNotify) {
         int previousValue = this.player.getOpenStates().getOrDefault(openState, -1 /* non-existent */);
 

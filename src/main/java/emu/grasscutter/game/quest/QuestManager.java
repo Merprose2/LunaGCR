@@ -34,6 +34,14 @@ public final class QuestManager extends BasePlayerManager {
     @Getter private final List<Integer> loggedQuests;
 
     private static final int PROLOGUE_MAIN_QUEST_ID = 351;
+    /**
+     * World quests that begin with hidden steps without any accept condition: Time and Wind, The Chi of
+     * Yore, The Yaksha's Wish, Treasure Lost Treasure Found, Share Not Your Treasures, A Land Entombed
+     * and the time trials in Liyue. This has to be a list, because thousands of steps of event quests
+     * and internal quests look the same in the data.
+     */
+    private static final Set<Integer> WAITING_WORLD_QUESTS =
+            Set.of(20000, 21004, 21005, 21016, 21017, 21020, 21021, 21025, 70121, 71012);
 
     private long lastHourCheck = 0;
     private long lastDayCheck = 0;
@@ -409,7 +417,7 @@ public final class QuestManager extends BasePlayerManager {
 
         List<GameMainQuest> activeQuests = getActiveMainQuests();
         for (GameMainQuest quest : activeQuests) {
-            List<Position> rewindPos = quest.rewind(quest.getParentQuestId() == PROLOGUE_MAIN_QUEST_ID);
+            List<Position> rewindPos = isOnlyWaiting(quest) ? null : quest.rewind(quest.getParentQuestId() == PROLOGUE_MAIN_QUEST_ID);
 
             if (rewindPos != null) {
                 getPlayer().getPosition().set(rewindPos.get(0));
@@ -545,6 +553,45 @@ public final class QuestManager extends BasePlayerManager {
         // Ascension prerequisites are both accepted and completed by reaching a rank.
         this.triggerEvent(QuestContent.QUEST_CONTENT_PLAYER_LEVEL_UP, "", rank);
         this.retryChapterStarts(rank);
+        this.startWaitingWorldQuests();
+    }
+
+    /**
+     * Starts the first steps of {@link #WAITING_WORLD_QUESTS}. They wait from the start for the player to
+     * talk to someone or find something.
+     */
+    private void startWaitingWorldQuests() {
+        var steps =
+                GameData.getQuestDataByConditions(QuestCond.QUEST_COND_NONE, 0, null);
+        if (steps == null || !this.isQuestingEnabled()) return;
+        for (var step : List.copyOf(steps)) {
+            if (!isWaitingWorldQuestStep(step) || this.wasSubQuestStarted(step)) continue;
+            var mainQuest = this.getMainQuestById(step.getMainId());
+            if (mainQuest != null && mainQuest.getState() == ParentQuestState.PARENT_QUEST_STATE_FINISHED) {
+                continue;
+            }
+            try {
+                this.addQuest(step);
+            } catch (RuntimeException e) {
+                Grasscutter.getLogger().error("Failed to start world quest step {}", step.getSubId(), e);
+            }
+        }
+    }
+
+    private static boolean isWaitingWorldQuestStep(QuestData step) {
+        return WAITING_WORLD_QUESTS.contains(step.getMainId())
+                && (step.getAcceptCond() == null || step.getAcceptCond().isEmpty());
+    }
+
+    /** Whether nothing happened in this quest yet, so there is nothing to rewind at login. */
+    private static boolean isOnlyWaiting(GameMainQuest mainQuest) {
+        return mainQuest.getChildQuests().values().stream()
+                .filter(q -> q.getState() != QuestState.QUEST_STATE_UNSTARTED)
+                .allMatch(
+                        q ->
+                                q.getState() == QuestState.QUEST_STATE_UNFINISHED
+                                        && q.getQuestData() != null
+                                        && isWaitingWorldQuestStep(q.getQuestData()));
     }
 
     /**

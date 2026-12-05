@@ -301,6 +301,7 @@ public class GameQuest {
         this.getQuestData()
                 .getFinishExec()
                 .forEach(e -> getOwner().getServer().getQuestSystem().triggerExec(this, e, e.getParam()));
+        this.getOwner().getCookingManager().grantOfferingRecipe(this.subQuestId);
         // Some subQuests have conditions that subQuests are finished (even from different MainQuests)
         this.getOwner()
                 .getQuestManager()

@@ -172,6 +172,8 @@ public class TowerManager extends BasePlayerManager {
         if (!GameData.getTowerFloorDataMap().containsKey(floorId) || !floors.contains(floorId)) {
             return false;
         }
+        // The Abyss opens at Adventure Rank 20.
+        if (!player.getProgressManager().isTowerOpen()) return false;
         var spireFloors = system.getScheduleFloors();
         if (!spireFloors.isEmpty() && spireFloors.getFirst() == floorId) {
             return canEnterScheduleFloor();

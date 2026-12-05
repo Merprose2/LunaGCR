@@ -290,6 +290,52 @@ public class SceneScriptManager {
     }
 
     /**
+     * A puzzle group goes to its end suite once it is done (or once an earlier puzzle revealed it) and
+     * stays there. Returns that suite if the group had reached it, otherwise 0.
+     */
+    public int getFinishedSuite(SceneGroupInstance groupInstance) {
+        if (groupInstance == null || groupInstance.getLuaGroup() == null) return 0;
+        var group = groupInstance.getLuaGroup();
+        var config = group.init_config;
+        if (config == null
+                || config.rand_suite
+                || config.end_suite == 0
+                || config.end_suite == config.suite
+                || config.end_suite != groupInstance.getActiveSuiteId()
+                || group.dynamic_load
+                || (group.refresh_id != 0 && group.refresh_id != 99999 && group.refresh_id != 999999)) {
+            return 0;
+        }
+        var suite = group.getSuiteByIndex(config.end_suite);
+        return suite == null || !suite.sceneMonsters.isEmpty() ? 0 : config.end_suite;
+    }
+
+    /** Gadgets that another group's script removed, by group. */
+    private final Map<Integer, Set<Integer>> killedGadgets = new ConcurrentHashMap<>();
+
+    /**
+     * Removes a gadget of another group for that group's script, also if the group is loaded later or
+     * again: the two can be too far apart to be loaded together.
+     */
+    public void killGadgetOfGroup(int groupId, int configId) {
+        this.killedGadgets.computeIfAbsent(groupId, k -> ConcurrentHashMap.newKeySet()).add(configId);
+        var entity = scene.getEntityByConfigId(configId, groupId);
+        if (entity != null) scene.killEntity(entity, 0);
+    }
+
+    public void repeatGadgetKills(int groupId) {
+        for (int configId : this.killedGadgets.getOrDefault(groupId, Set.of())) {
+            var entity = scene.getEntityByConfigId(configId, groupId);
+            if (entity != null) scene.killEntity(entity, 0);
+        }
+    }
+
+    /** A script set the group up again, so its gadgets may be there. */
+    public void forgetGadgetKills(int groupId) {
+        this.killedGadgets.remove(groupId);
+    }
+
+    /**
      * Puts a loaded group back to its first state, without the progress saved in it.
      *
      * @return false if the group is not loaded.
@@ -300,6 +346,7 @@ public class SceneScriptManager {
 
         // Scripts can add suites on top of the active one, so take all of them away.
         group.suites.forEach(suite -> this.removeGroupSuite(group, suite));
+        this.forgetGadgetKills(group.id);
         groupInstance.reset();
         this.refreshGroup(groupInstance, 0, false);
         groupInstance.save();
@@ -422,6 +469,7 @@ public class SceneScriptManager {
             if (targetGroupInstance == null) return false;
         }
         Grasscutter.getLogger().debug("Refreshing group {} suite {}", groupId, suiteId);
+        this.forgetGadgetKills(groupId);
         suiteId =
                 refreshGroup(
                         targetGroupInstance,

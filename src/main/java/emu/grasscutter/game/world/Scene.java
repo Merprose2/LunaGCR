@@ -1890,7 +1890,10 @@ public class Scene {
 			return true;
 		}
 
-		var scriptBlock = scriptBlocks.get(spawnGroup.getBlockId());
+		// The gadget spawn list has no block IDs; a group's ID contains its block's.
+		int blockId = spawnGroup.getBlockId();
+		if (blockId == 0) blockId = spawnGroup.getGroupId() / 1000 % 10000;
+		var scriptBlock = scriptBlocks.get(blockId);
 		if (scriptBlock == null) {
 			return true;
 		}
@@ -1901,6 +1904,20 @@ public class Scene {
 
 		if (scriptBlock.groups == null || !scriptBlock.groups.containsKey(spawnGroup.getGroupId())) {
 			return true;
+		}
+
+		/*
+		 * The gadget spawn list was captured in a world where puzzles were solved and chests were
+		 * unlocked. If the script has the gadget, only the script may place it: a gadget from the list
+		 * that comes first takes its place, already solved.
+		 */
+		if (entry.getGadgetId() > 0) {
+			var scriptGroup = scriptBlock.groups.get(spawnGroup.getGroupId());
+			if (!scriptGroup.isLoaded()) scriptGroup.load(this.getId());
+			return scriptGroup.getScript() == null
+					|| scriptGroup.init_config == null
+					|| scriptGroup.gadgets == null
+					|| !scriptGroup.gadgets.containsKey(entry.getConfigId());
 		}
 
 		// For older regions (< 133300000), keep stock behavior so quest spawns are not blocked or duplicated
@@ -1922,10 +1939,6 @@ public class Scene {
 		if (entry.getMonsterId() > 0 && (group.monsters == null || !group.monsters.containsKey(entry.getConfigId()))) {
 			return true;
 		}
-		if (entry.getGadgetId() > 0 && (group.gadgets == null || !group.gadgets.containsKey(entry.getConfigId()))) {
-			return true;
-		}
-
 		return !this.loadedGroups.contains(group);
 	}
 
@@ -2232,7 +2245,8 @@ public class Scene {
             }
 
             this.getScriptManager()
-                    .refreshGroup(groupInstance, 0, false);
+                    .refreshGroup(
+                            groupInstance, this.scriptManager.getFinishedSuite(groupInstance), false);
 
             this.loadedGroups.add(group);
 
@@ -2247,6 +2261,7 @@ public class Scene {
         this.scriptManager.meetEntities(entities);
         groups.forEach(
                 g -> scriptManager.callEvent(new ScriptArgs(g.id, EventType.EVENT_GROUP_LOAD, g.id)));
+        groups.forEach(g -> scriptManager.repeatGadgetKills(g.id));
 
         Grasscutter.getLogger().trace("Scene {} loaded {} group(s)", this.getId(), groups.size());
     }

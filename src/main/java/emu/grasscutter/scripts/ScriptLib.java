@@ -170,7 +170,7 @@ public class ScriptLib {
         }
 
         targets.forEach(o -> {
-            var entity = getSceneScriptManager().getScene().getEntityByConfigId(o.config_id, getCurrentGroup().get().id);
+            var entity = getSceneScriptManager().getScene().getEntityByConfigId(o.config_id, group.id);
             if (entity == null) {
                 return;
             }
@@ -183,6 +183,7 @@ public class ScriptLib {
 
         var monsterList = lists.get("monsters");
         var gadgetList = lists.get("gadgets");
+        boolean otherGroup = getCurrentGroup().map(g -> g.id != group.id).orElse(true);
 
         int[] targets = new int[monsterList.length() + gadgetList.length()];
         int targetsIndex = 0;
@@ -193,12 +194,15 @@ public class ScriptLib {
             targets[targetsIndex] = gadgetList.get(i).optint(-1);
         }
 
-        for (int cfgId : targets) {
-            var entity = getSceneScriptManager().getScene().getEntityByConfigId(cfgId, getCurrentGroup().get().id);
-            if (entity == null || cfgId == 0) {
+        for (int i = 0; i < targets.length; i++) {
+            int cfgId = targets[i];
+            if (cfgId <= 0) continue;
+            if (otherGroup && i >= monsterList.length()) {
+                sceneScriptManager.killGadgetOfGroup(group.id, cfgId);
                 continue;
             }
-            getSceneScriptManager().getScene().killEntity(entity, 0);
+            var entity = sceneScriptManager.getScene().getEntityByConfigId(cfgId, group.id);
+            if (entity != null) sceneScriptManager.getScene().killEntity(entity, 0);
         }
         return 0;
     }
@@ -1026,11 +1030,18 @@ public class ScriptLib {
 
         if (groupInstance.getActiveSuiteId() == 0 || groupInstance.getActiveSuiteId() != suite) {
             groupInstance.getDeadEntities().clear();
+            this.getSceneScriptManager().forgetGadgetKills(groupId);
             this.getSceneScriptManager().addGroupSuite(groupInstance, suiteData);
             groupInstance.setActiveSuiteId(suite);
+            this.saveFinishedSuite(groupInstance);
         }
 
         return 0;
+    }
+
+    /** A finished puzzle must also stay finished if the server stops before the group is unloaded. */
+    private void saveFinishedSuite(SceneGroupInstance groupInstance) {
+        if (getSceneScriptManager().getFinishedSuite(groupInstance) != 0) groupInstance.save();
     }
 
     public int InitTimeAxis(String identifier, int[] delays, boolean shouldLoop) {
@@ -1222,7 +1233,9 @@ public class ScriptLib {
             logger.warn("[LUA] trying to refresh unloaded group {}", groupId);
             return 1;
         }
+        getSceneScriptManager().forgetGadgetKills(groupId);
         getSceneScriptManager().refreshGroup(groupInstance, suite, false);
+        this.saveFinishedSuite(groupInstance);
         return 0;
     }
 
