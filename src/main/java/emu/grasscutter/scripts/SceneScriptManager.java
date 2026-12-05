@@ -484,6 +484,36 @@ public class SceneScriptManager {
         }
     }
 
+    /**
+     * With Seamless Co-Op on: a puzzle the players solved together is also solved in the guests' own
+     * worlds. A guest who got further with it there keeps that, and areas that belong to a quest are left
+     * out, because the guest may not be on it.
+     */
+    public void shareSolvedPuzzle(SceneGroupInstance instance, int previousSuite) {
+        var group = instance.getLuaGroup();
+        var host = scene.getWorld().getHost();
+        if (host == null || group == null || group.init_config == null || group.dynamic_load) return;
+        if (group.triggers.values().stream()
+                .anyMatch(
+                        t ->
+                                t.getEvent() == EventType.EVENT_QUEST_START
+                                        || t.getEvent() == EventType.EVENT_QUEST_FINISH)) {
+            return;
+        }
+        for (var guest : host.getQuestManager().getCoopPartners()) {
+            var own = DatabaseHelper.loadGroupInstance(group.id, guest);
+            if (own == null) {
+                own = new SceneGroupInstance(group, guest);
+            } else {
+                own.setLuaGroup(group);
+                int suite = own.getActiveSuiteId();
+                if (suite != 0 && suite != previousSuite && suite != group.init_config.suite) continue;
+            }
+            own.copyPuzzle(instance);
+            own.save();
+        }
+    }
+
     /** Gadgets that another group's script removed, by group. */
     private final Map<Integer, Set<Integer>> killedGadgets = new ConcurrentHashMap<>();
 

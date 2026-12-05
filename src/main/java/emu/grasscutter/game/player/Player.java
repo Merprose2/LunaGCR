@@ -147,6 +147,8 @@ public class Player implements PlayerHook, FieldFetch {
     @Getter private List<ActiveForgeData> activeForges;
     @Getter private Map<Integer, ActiveCookCompoundData> activeCookCompounds;
     @Getter private Map<Integer, Integer> questGlobalVariables;
+    /** Levels of permissions such as the ones for King Deshret's consoles, by chain ID. */
+    @Getter private Map<Integer, Integer> gadgetChainLevels = new HashMap<>();
     @Getter private Map<Integer, Integer> openStates;
     @Getter @Setter private Map<Integer, Set<Integer>> unlockedSceneAreas;
     @Getter @Setter private Map<Integer, Set<Integer>> unlockedScenePoints;

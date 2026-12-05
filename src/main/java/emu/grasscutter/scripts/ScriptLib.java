@@ -13,6 +13,7 @@ import emu.grasscutter.game.entity.*;
 import emu.grasscutter.game.entity.gadget.GadgetWorktop;
 import emu.grasscutter.game.entity.gadget.platform.*;
 import emu.grasscutter.game.props.*;
+import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.quest.enums.*;
 import emu.grasscutter.game.world.*;
 import emu.grasscutter.net.proto.BeginCameraSceneLookNotifyOuterClass.BeginCameraSceneLookNotify;
@@ -710,15 +711,20 @@ public class ScriptLib {
     public int GoToFlowSuite(int groupId, int suite) {
         logger.debug("[LUA] Call GoToFlowSuite with {},{}", groupId, suite);
         var instance = this.getFlowGroup(groupId);
+        int previous = instance == null ? 0 : instance.getActiveSuiteId();
         if (instance == null || !getSceneScriptManager().goToFlowSuite(instance, suite)) return 1;
         instance.save();
+        getSceneScriptManager().shareSolvedPuzzle(instance, previous);
         return 0;
     }
 
     public int SetFlowSuite(int groupId, int suite) {
         logger.debug("[LUA] Call SetFlowSuite with {},{}", groupId, suite);
         var instance = this.getFlowGroup(groupId);
-        return instance != null && getSceneScriptManager().setFlowSuite(instance, suite) ? 0 : 1;
+        int previous = instance == null ? 0 : instance.getActiveSuiteId();
+        if (instance == null || !getSceneScriptManager().setFlowSuite(instance, suite)) return 1;
+        getSceneScriptManager().shareSolvedPuzzle(instance, previous);
+        return 0;
     }
 
     public int AddExtraFlowSuite(int groupId, int suite, int policy) {
@@ -799,6 +805,68 @@ public class ScriptLib {
         return region != null
                 && getSceneScriptManager().getScene().getPlayers().stream()
                         .anyMatch(p -> p.getUid() == uid && region.contains(p.getPosition()));
+    }
+
+    private Player getPlayerOfWorld(int uid) {
+        var world = getSceneScriptManager().getScene().getWorld();
+        return world.getPlayers().stream()
+                .filter(p -> p.getUid() == uid)
+                .findFirst()
+                .orElse(world.getHost());
+    }
+
+    public int GetChainLevel(int uid, int chainId) {
+        logger.debug("[LUA] Call GetChainLevel with {},{}", uid, chainId);
+        var player = this.getPlayerOfWorld(uid);
+        return player == null ? 0 : player.getGadgetChainLevels().getOrDefault(chainId, 0);
+    }
+
+    public int SetChainLevel(int chainId, int level, boolean notify) {
+        logger.debug("[LUA] Call SetChainLevel with {},{},{}", chainId, level, notify);
+        var scripts = getSceneScriptManager();
+        var host = scripts.getScene().getWorld().getHost();
+        if (host == null) return 1;
+        var old = host.getGadgetChainLevels().put(chainId, level);
+        if (old != null && old == level) return 0;
+        host.save();
+        for (var partner : host.getQuestManager().getCoopPartners()) {
+            partner.getGadgetChainLevels().merge(chainId, level, Math::max);
+            partner.save();
+        }
+        scripts.getTriggersByEvent(EventType.EVENT_GADGET_CHAIN_LEVEL_CHANGE).stream()
+                .map(t -> t.getCurrentGroup().id)
+                .distinct()
+                .forEach(
+                        id ->
+                                scripts.callEvent(
+                                        new ScriptArgs(
+                                                id, EventType.EVENT_GADGET_CHAIN_LEVEL_CHANGE, level, chainId)));
+        return 0;
+    }
+
+    public int ShowReminderByUid(LuaTable uids, int reminderId) {
+        logger.debug("[LUA] Call ShowReminderByUid with {},{}", printTable(uids), reminderId);
+        for (var player : getSceneScriptManager().getScene().getPlayers()) {
+            for (int i = 1; i <= uids.length(); i++) {
+                if (uids.get(i).toint() == player.getUid()) {
+                    player.sendPacket(new PacketDungeonShowReminderNotify(reminderId));
+                }
+            }
+        }
+        return 0;
+    }
+
+    public boolean IsChallengeStartedByChallengeId(int challengeId) {
+        var challenge = getSceneScriptManager().getScene().getChallenge();
+        return challenge != null && challenge.inProgress() && challenge.getChallengeId() == challengeId;
+    }
+
+    public boolean IsChallengeStartedByChallengeIndex(int groupId, int challengeIndex) {
+        var challenge = getSceneScriptManager().getScene().getChallenge();
+        return challenge != null
+                && challenge.inProgress()
+                && challenge.getGroup().id == groupId
+                && challenge.getChallengeIndex() == challengeIndex;
     }
 
     /** The game itself knows where it is deadly. The server has nothing to change here. */
@@ -1177,16 +1245,19 @@ public class ScriptLib {
             groupInstance.getDeadEntities().clear();
             this.getSceneScriptManager().forgetGadgetKills(groupId);
             this.getSceneScriptManager().addGroupSuite(groupInstance, suiteData);
+            int previous = groupInstance.getActiveSuiteId();
             groupInstance.setActiveSuiteId(suite);
-            this.saveFinishedSuite(groupInstance);
+            this.saveFinishedSuite(groupInstance, previous);
         }
 
         return 0;
     }
 
     /** A finished puzzle must also stay finished if the server stops before the group is unloaded. */
-    private void saveFinishedSuite(SceneGroupInstance groupInstance) {
-        if (getSceneScriptManager().getFinishedSuite(groupInstance) != 0) groupInstance.save();
+    private void saveFinishedSuite(SceneGroupInstance groupInstance, int previousSuite) {
+        if (getSceneScriptManager().getFinishedSuite(groupInstance) == 0) return;
+        groupInstance.save();
+        getSceneScriptManager().shareSolvedPuzzle(groupInstance, previousSuite);
     }
 
     public int InitTimeAxis(String identifier, LuaTable delays, boolean shouldLoop) {
@@ -1384,8 +1455,9 @@ public class ScriptLib {
             return 1;
         }
         getSceneScriptManager().forgetGadgetKills(groupId);
+        int previous = groupInstance.getActiveSuiteId();
         getSceneScriptManager().refreshGroup(groupInstance, suite, false);
-        this.saveFinishedSuite(groupInstance);
+        this.saveFinishedSuite(groupInstance, previous);
         return 0;
     }
 

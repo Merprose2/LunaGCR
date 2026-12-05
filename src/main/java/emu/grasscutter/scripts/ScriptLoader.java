@@ -60,6 +60,14 @@ public class ScriptLoader {
     private static final Pattern SEA_LANTERN_PARKOUR_REQUIRE = Pattern.compile(
             "(?m)^\\h*require\\h+[\"'](V3_4/Activity_SeaLampParkour)[\"']\\h*\\r?$");
 
+    private static final Pattern BLOCK_COMMENT = Pattern.compile("(?s)--\\[(=*)\\[.*?\\]\\1\\]");
+    private static final Pattern GROUP_REQUIRE =
+            Pattern.compile("(?m)^\\h*require\\h*\\(?\\h*[\"']([^\"']+)[\"'][^\\n]*$");
+    private static final Pattern GROUP_LOCAL = Pattern.compile("(?m)^local\\b");
+
+    /** Group scripts that don't load together with their modules. */
+    private static final Set<String> separateModuleScripts = ConcurrentHashMap.newKeySet();
+
     private static final AtomicReference<Bindings> currentBindings = new AtomicReference<>(null);
     // All scene scripts share one Lua globals table; evaluation and calls are serialized on this lock
     // because each of them redirects that table to a particular group's bindings.
@@ -265,6 +273,7 @@ public class ScriptLoader {
 
         try {
             var source = Files.readString(scriptPath);
+            if (source.startsWith("\uFEFF")) source = source.substring(1); // Byte order mark
             ScriptLoader.scriptSources.put(path, new SoftReference<>(source));
 
             return source;
@@ -311,6 +320,54 @@ public class ScriptLoader {
     }
 
     /**
+     * The modules a group script requires can use its local tables, as if they were part of the script.
+     * So they are compiled into it.
+     *
+     * @return null if the script has no modules or locals, or if it can't be compiled that way.
+     */
+    private static CompiledScript compileWithLocals(String path) {
+        if (!path.startsWith("Scene/") || !path.contains("_group") || separateModuleScripts.contains(path)) {
+            return null;
+        }
+        var source = ScriptLoader.readScript(path);
+        if (source == null || !source.contains("require")) return null;
+
+        // Comments often have code in them. Keep the positions of everything else.
+        var code = BLOCK_COMMENT.matcher(source).replaceAll(c -> c.group().replaceAll("[^\n]", " "));
+        if (!GROUP_LOCAL.matcher(code).find()) return null;
+
+        var output = new StringBuilder();
+        int offset = 0;
+        var imports = GROUP_REQUIRE.matcher(code);
+        while (imports.find()) {
+            var module = ScriptLoader.readScript("Common/" + imports.group(1) + ".lua");
+            if (module == null) continue;
+            output.append(code, offset, imports.start()).append(module).append('\n');
+            offset = imports.end();
+        }
+        if (offset == 0) return null;
+        try {
+            return engine.compile(output.append(code, offset, code.length()).toString());
+        } catch (ScriptException | LuaError e) {
+            separateModuleScripts.add(path);
+            Grasscutter.getLogger().debug("Modules of {} are loaded separately: {}", path, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Compiles a group script that failed to run with its modules in it without them.
+     *
+     * @return null if the modules weren't in it.
+     */
+    public static CompiledScript getScriptWithoutModules(String path) {
+        var source = ScriptLoader.readScript(path);
+        if (source == null || !source.contains("require") || !separateModuleScripts.add(path)) return null;
+        ScriptLoader.scriptsCache.remove(path);
+        return ScriptLoader.getScript(path);
+    }
+
+    /**
      * Fetches a script and compiles it, or uses the cached varient.
      *
      * @param path The path of the script.
@@ -335,7 +392,7 @@ public class ScriptLoader {
         }
 
         try {
-            CompiledScript script;
+            CompiledScript script = null;
             if (!useAbsPath && usesSignoraGroupScope(path)) {
                 script = compileWithGroupModules(path, SIGNORA_REQUIRE, "");
             } else if (!useAbsPath && WIND_FIELD_GROUP_SCRIPTS.contains(path)) {
@@ -345,6 +402,8 @@ public class ScriptLoader {
                 script = compileWithGroupModules(path, SEA_LANTERN_PARKOUR_REQUIRE, "");
             } else if (!useAbsPath && usesDeathZoneModule(path)) {
                 script = compileWithGroupModules(path, DEATH_ZONE_REQUIRE, "");
+            } else if (!useAbsPath && (script = compileWithLocals(path)) != null) {
+                Grasscutter.getLogger().trace("Compiled {} with its modules.", path);
             } else if (Configuration.FAST_REQUIRE) {
                 // Attempt to load the script.
                 var scriptPath = useAbsPath ? Paths.get(path) : FileUtils.getScriptPath(path);
@@ -354,7 +413,8 @@ public class ScriptLoader {
                 }
 
                 // Compile the script from the file.
-                var source = Files.newBufferedReader(scriptPath);
+                var source = ScriptLoader.readScript(path, useAbsPath);
+                if (source == null) return null;
                 script = ScriptLoader.getEngine().compile(source);
             } else {
                 // Load the script sources.

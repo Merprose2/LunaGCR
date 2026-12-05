@@ -123,7 +123,17 @@ public final class SceneGroup {
 
         // Eval script
         try {
-            ScriptLoader.eval(cs, this.bindings);
+            try {
+                ScriptLoader.eval(cs, this.bindings);
+            } catch (ScriptException | LuaError e) {
+                cs = useOverride ? null : ScriptLoader.getScriptWithoutModules(path);
+                if (cs == null) throw e;
+                Grasscutter.getLogger()
+                        .debug("Group {} is loaded without its modules' use of local tables: {}", this.id, e.getMessage());
+                this.script = cs;
+                this.bindings = ScriptLoader.getEngine().createBindings();
+                ScriptLoader.eval(cs, this.bindings);
+            }
             if (!useOverride && ScriptLoader.usesSignoraGroupScope(path)) {
                 indexEncounterGadgets();
             }

@@ -47,7 +47,10 @@ public class SceneSuite {
         if (sceneGroup.triggers != null) {
             this.sceneTriggers =
                     new ArrayList<>(
-                            this.triggers.stream()
+                            // Some scripts put other values into the list.
+                            ((List<?>) this.triggers)
+                                    .stream()
+                                    .map(String::valueOf)
                                     .filter(sceneGroup.triggers::containsKey)
                                     .map(sceneGroup.triggers::get)
                                     .toList());

@@ -103,6 +103,33 @@ public final class SceneGroupInstance {
         other.cachedVariables.forEach(this.cachedVariables::putIfAbsent);
     }
 
+    /** Takes over how far the puzzle of this group is in another world. */
+    public void copyPuzzle(SceneGroupInstance other) {
+        this.activeSuiteId = other.activeSuiteId;
+        this.targetSuiteId = 0;
+        this.suitePending = other.suitePending;
+        this.ended = other.ended;
+        this.extraSuites = new HashSet<>(other.extraSuites);
+        this.cachedVariables.putAll(other.cachedVariables);
+        // What was looted is tracked for each player.
+        other.cachedGadgetStates.forEach(
+                (id, state) -> {
+                    if (state != emu.grasscutter.scripts.constants.ScriptGadgetState.ChestOpened) {
+                        this.cachedGadgetStates.merge(
+                                id,
+                                state,
+                                (mine, theirs) ->
+                                        mine == emu.grasscutter.scripts.constants.ScriptGadgetState.ChestOpened
+                                                ? mine
+                                                : theirs);
+                    }
+                });
+        for (int id : other.deadEntities) {
+            var gadget = this.luaGroup.gadgets.get(id);
+            if (gadget == null || !gadget.isOneoff) this.deadEntities.add(id);
+        }
+    }
+
     /** Forgets the progress in this group, but not which chests were opened or things picked up. */
     public void forgetFlowState() {
         this.cachedGadgetStates
