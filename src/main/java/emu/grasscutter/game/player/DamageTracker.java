@@ -1,5 +1,6 @@
 package emu.grasscutter.game.player;
 
+import emu.grasscutter.Grasscutter;
 import emu.grasscutter.command.CommandHandler;
 import emu.grasscutter.game.entity.*;
 import emu.grasscutter.game.props.*;
@@ -24,6 +25,11 @@ public final class DamageTracker {
     private final Map<Name, Double> characters = new HashMap<>();
     private final Map<Name, Double> abilities = new HashMap<>();
     private final Map<Name, Double> targets = new HashMap<>();
+
+    /** How often each yes/no field of the hits was set, and the damage of those hits. */
+    private final int[] flagHits = new int[5];
+
+    private final double[] flagDamage = new double[5];
 
     private boolean running;
     private boolean live;
@@ -66,12 +72,15 @@ public final class DamageTracker {
         this.total = this.best = this.overkill = this.taken = this.peak = 0;
         this.secondTotal = this.lastLiveTotal = 0;
         this.hits = 0;
+        Arrays.fill(this.flagHits, 0);
+        Arrays.fill(this.flagDamage, 0);
         this.secondStart = this.firstHit = this.lastHit = this.breaks = this.lastLive = 0;
         this.live = live;
         this.running = true;
     }
 
     public synchronized void stop() {
+        if (this.running && this.hits > 0) this.logFlags();
         this.running = false;
     }
 
@@ -122,6 +131,13 @@ public final class DamageTracker {
         this.secondTotal += damage;
         this.peak = Math.max(this.peak, this.secondTotal);
 
+        var flags = flags(hit);
+        for (int i = 0; i < flags.length; i++) {
+            if (!flags[i]) continue;
+            this.flagHits[i]++;
+            this.flagDamage[i] += damage;
+        }
+
         this.hits++;
         this.total += damage;
         this.best = Math.max(this.best, damage);
@@ -135,6 +151,32 @@ public final class DamageTracker {
                 Double::sum);
         this.abilities.merge(new Name(0, abilityName(attacker, hit)), damage, Double::sum);
         this.targets.merge(monsterName(monster), damage, Double::sum);
+    }
+
+    /** The yes/no fields of a hit. None of them has a name in this version, the first is the crit. */
+    private static boolean[] flags(AttackResult hit) {
+        return new boolean[] {
+            hit.getEPLABAAGCKE(),
+            hit.getGGAMPLOEPMG(),
+            hit.getPKOFLCBFEOA(),
+            hit.getDMIEAHDCHFA(),
+            hit.getOMJGKPMPFBI()
+        };
+    }
+
+    /** Crits are about as frequent as the crit rate and clearly stronger, so this shows the right field. */
+    private void logFlags() {
+        var line = new StringBuilder("[DPS] %d hits. Set fields (hits, damage compared to the others):".formatted(this.hits));
+        for (int i = 0; i < this.flagHits.length; i++) {
+            int with = this.flagHits[i];
+            int without = this.hits - with;
+            double factor =
+                    with == 0 || without == 0
+                            ? 0
+                            : (this.flagDamage[i] / with) / ((this.total - this.flagDamage[i]) / without);
+            line.append(String.format(Locale.ROOT, " %d: %d, x%.2f;", i + 1, with, factor));
+        }
+        Grasscutter.getLogger().info(line.toString());
     }
 
     /** Called about once per second. */
@@ -171,7 +213,14 @@ public final class DamageTracker {
                                 number(this.best),
                                 number(this.hits == 0 ? 0 : this.total / this.hits),
                                 this.hits));
-        lines.add("Taken: %s | Overkill: %s".formatted(number(this.taken), number(this.overkill)));
+        lines.add(
+                "Crits: %d%% (%d of %d) | Taken: %s | Overkill: %s"
+                        .formatted(
+                                this.hits == 0 ? 0 : Math.round(100.0 * this.flagHits[0] / this.hits),
+                                this.flagHits[0],
+                                this.hits,
+                                number(this.taken),
+                                number(this.overkill)));
         if (this.total > 0) {
             lines.add("Elements: " + this.shares(this.elements));
             lines.add("Characters: " + this.shares(this.characters));
