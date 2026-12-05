@@ -259,6 +259,11 @@
       "description": "Alter group loading",
       "refreshed": "Group %s refreshed."
     },
+    "dps": {
+      "description": "Measures your damage. \"live\" also writes it into the chat during the fight.",
+      "started": "Measuring damage from your first hit. Use /dps report or /dps stop to see the results.",
+      "no_hits": "No damage measured yet. Use /dps start first."
+    },
     "cutscene": {
       "description": "Plays a cutscene"
     },

@@ -26,6 +26,7 @@ import emu.grasscutter.game.entity.gadget.GadgetWorktop;
 import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.managers.blossom.BlossomManager;
 import emu.grasscutter.game.player.Player;
+import emu.grasscutter.game.player.DamageTracker;
 import emu.grasscutter.game.props.*;
 import emu.grasscutter.game.quest.QuestGroupSuite;
 import emu.grasscutter.game.world.data.TeleportProperties;
@@ -1033,6 +1034,9 @@ public class Scene {
             }
         }
 		
+		GameEntity attacker = getEntityById(result.getAttackerId());
+		if (target instanceof EntityMonster) DamageTracker.onHit(target, attacker, result);
+
 		if (target instanceof EntityMonster monster && this.isGoldenWolflordMonster(monster)) {
 			if (this.handleGoldenWolflordVirtualDamage(monster, result.getDamage(), result.getAttackerId())) {
 				return;
@@ -1045,7 +1049,6 @@ public class Scene {
 			}
 		}
 
-        GameEntity attacker = getEntityById(result.getAttackerId());
         if (target instanceof EntityGadget gadget
                 && gadget.getGadgetId() == emu.grasscutter.game.widget.ParametricTransformer.GADGET_ID) {
             if (gadget.getOwner() instanceof EntityAvatar owner
@@ -1075,6 +1078,7 @@ public class Scene {
             }
         }
 
+        if (target instanceof EntityAvatar) DamageTracker.onHit(target, attacker, result);
         target.damage(result.getDamage(), result.getAttackerId(), attackType);
 
         if (attacker instanceof EntityAvatar arlecAttacker

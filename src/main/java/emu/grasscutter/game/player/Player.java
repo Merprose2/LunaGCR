@@ -112,6 +112,7 @@ public class Player implements PlayerHook, FieldFetch {
     @Getter @Setter private int widgetId;
     @Getter private emu.grasscutter.game.widget.ParametricTransformer parametricTransformer =
             new emu.grasscutter.game.widget.ParametricTransformer();
+    @Getter private final transient DamageTracker damageTracker = new DamageTracker(this);
     @Getter private emu.grasscutter.game.widget.PortableWaypoint portableWaypoint =
             new emu.grasscutter.game.widget.PortableWaypoint();
 	@Getter @Setter private List<Integer> widgetQuickSlotList = new ArrayList<>();
@@ -1484,6 +1485,7 @@ public class Player implements PlayerHook, FieldFetch {
 
     public synchronized void onTick() {
         this.portableWaypoint.expire(this);
+        this.damageTracker.onTick();
 
 	// Process any queued attack results
         while (!this.getAttackResults().isEmpty()) {
