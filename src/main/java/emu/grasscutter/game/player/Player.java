@@ -1236,6 +1236,11 @@ public class Player implements PlayerHook, FieldFetch {
                             interactReq.getGadgetId(),
                             emu.grasscutter.net.proto.InteractTypeOuterClass.InteractType.InteractType_INTERACT_NONE,
                             emu.grasscutter.net.proto.RetcodeOuterClass.Retcode.RET_ENTITY_NOT_EXIST_VALUE));
+            // Also take it off this player's screen, or it stays there and can't be picked up.
+            this.sendPacket(
+                    new emu.grasscutter.server.packet.send.PacketSceneEntityDisappearNotify(
+                            gadgetEntityId,
+                            emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType.VisionType_VISION_REMOVE));
             return;
         }
 

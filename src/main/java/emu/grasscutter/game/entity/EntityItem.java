@@ -104,6 +104,11 @@ public class EntityItem extends EntityBaseGadget {
                             this.getGadgetId(),
                             InteractType.InteractType_INTERACT_NONE,
                             Retcode.RET_ENTITY_NOT_EXIST_VALUE));
+            // The drop is gone or not this player's: take it off their screen too, so it doesn't
+            // stay there as something nobody can pick up.
+            player.sendPacket(
+                    new emu.grasscutter.server.packet.send.PacketSceneEntityDisappearNotify(
+                            this, emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType.VisionType_VISION_REMOVE));
             return;
         }
 
@@ -115,6 +120,11 @@ public class EntityItem extends EntityBaseGadget {
                             this.getGadgetId(),
                             InteractType.InteractType_INTERACT_NONE,
                             Retcode.RET_ENTITY_NOT_EXIST_VALUE));
+            // The drop is gone or not this player's: take it off their screen too, so it doesn't
+            // stay there as something nobody can pick up.
+            player.sendPacket(
+                    new emu.grasscutter.server.packet.send.PacketSceneEntityDisappearNotify(
+                            this, emu.grasscutter.net.proto.VisionTypeOuterClass.VisionType.VisionType_VISION_REMOVE));
             return;
         }
         GameItem item = new GameItem(this.getItemData(), this.getCount());

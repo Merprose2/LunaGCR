@@ -31,4 +31,13 @@ public class PacketSceneEntityDisappearNotify extends BasePacket {
 
         this.setData(proto);
     }
+
+    /** For an entity the server no longer has, only its id is known. */
+    public PacketSceneEntityDisappearNotify(int entityId, VisionType disappearType) {
+        super(PacketOpcodes.SceneEntityDisappearNotify);
+        this.setData(
+                SceneEntityDisappearNotify.newBuilder()
+                        .setDisappearType(disappearType)
+                        .addEntityList(entityId));
+    }
 }
