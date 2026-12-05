@@ -13,7 +13,15 @@ public class PacketGetScenePointRsp extends BasePacket {
         GetScenePointRsp.Builder p = GetScenePointRsp.newBuilder().setSceneId(sceneId);
 
         var unlockedPoints = player.getUnlockedScenePoints(sceneId);
-        if (GameData.getScenePointIdList().size() == 0 || unlockedPoints.isEmpty()) {
+        // With quests on, a new player in an open world has no waypoints yet. Sending "all
+        // unlocked" there made the first waypoint of the prologue look unlocked, so the
+        // quest step that waits for it could never finish.
+        var sceneData = GameData.getSceneDataMap().get(sceneId);
+        boolean realList =
+                emu.grasscutter.config.Configuration.GAME_OPTIONS.questing.enabled
+                        && sceneData != null
+                        && sceneData.getSceneType() == emu.grasscutter.game.props.SceneType.SCENE_WORLD;
+        if (GameData.getScenePointIdList().size() == 0 || (unlockedPoints.isEmpty() && !realList)) {
             for (int i = 1; i < 1000; i++) {
                 p.addUnlockedPointList(i);
                 p.addUnhidePointList(i);
