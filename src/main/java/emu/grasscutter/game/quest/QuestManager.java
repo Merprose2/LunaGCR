@@ -584,7 +584,7 @@ public final class QuestManager extends BasePlayerManager {
     }
 
     /** Whether nothing happened in this quest yet, so there is nothing to rewind at login. */
-    static boolean isOnlyWaiting(GameMainQuest mainQuest) {
+    public static boolean isOnlyWaiting(GameMainQuest mainQuest) {
         return mainQuest.getChildQuests().values().stream()
                 .filter(q -> q.getState() != QuestState.QUEST_STATE_UNSTARTED)
                 .allMatch(

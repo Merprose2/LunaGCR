@@ -3,7 +3,11 @@ package emu.grasscutter.command.commands;
 import emu.grasscutter.command.Command;
 import emu.grasscutter.command.CommandHandler;
 import emu.grasscutter.game.player.Player;
+import emu.grasscutter.data.GameData;
+import emu.grasscutter.game.quest.GameMainQuest;
 import emu.grasscutter.game.quest.GameQuest;
+import emu.grasscutter.game.quest.QuestManager;
+import emu.grasscutter.game.quest.enums.QuestState;
 import lombok.Setter;
 import lombok.val;
 
@@ -17,7 +21,7 @@ import static emu.grasscutter.utils.lang.Language.translate;
 @Command(
         label = "quest",
         aliases = {"q"},
-        usage = {"(add|finish|status) [<questId> ...] [m<mainquestId> ...]", "enable"},
+        usage = {"(add|finish|status) [<questId> ...] [m<mainquestId> ...]", "enable", "list"},
         permission = "player.quest",
         permissionTargeted = "player.quest.others")
 public final class QuestCommand implements CommandHandler {
@@ -65,7 +69,7 @@ public final class QuestCommand implements CommandHandler {
             }
         }
 
-        if (questParameters.mainIds.isEmpty() && questParameters.subIds.isEmpty() && !cmd.equals("enable")) {
+        if (questParameters.mainIds.isEmpty() && questParameters.subIds.isEmpty() && !cmd.equals("enable") && !cmd.equals("list")) {
             CommandHandler.sendMessage(sender, translate(sender, "commands.quest.invalid_id"));
             return;
         }
@@ -139,6 +143,7 @@ public final class QuestCommand implements CommandHandler {
                         failedMainQuests,
                         finishedMainQuests);
             }
+            case "list" -> CommandHandler.sendMessage(sender, listActiveQuests(targetPlayer));
             case "status" -> {
                 val resultString = new StringBuilder();
 
@@ -176,6 +181,52 @@ public final class QuestCommand implements CommandHandler {
             failedMainQuests.forEach(id -> failed.add("m" + id));
             CommandHandler.sendMessage(sender, translate(sender, failedKey, String.join(", ", failed)));
         }
+    }
+
+    /** The quests in the player's quest log right now: each one with its current steps. */
+    private static String listActiveQuests(Player targetPlayer) {
+        var out = new StringBuilder();
+        int shown = 0;
+        var mainQuests = new ArrayList<>(targetPlayer.getQuestManager().getMainQuests().values());
+        mainQuests.sort(Comparator.comparingInt(GameMainQuest::getParentQuestId));
+        for (var mainQuest : mainQuests) {
+            if (mainQuest.isFinished() || QuestManager.isOnlyWaiting(mainQuest)) continue;
+            var steps =
+                    mainQuest.getChildQuests().values().stream()
+                            .filter(q -> q.getState() == QuestState.QUEST_STATE_UNFINISHED)
+                            .filter(q -> q.getQuestData() != null
+                                    && !"QUEST_HIDDEN".equals(q.getQuestData().getShowType()))
+                            .sorted(Comparator.comparingInt(GameQuest::getSubQuestId))
+                            .toList();
+            if (steps.isEmpty()) continue;
+            if (++shown > 40) {
+                out.append("...and more\n");
+                break;
+            }
+            var data = GameData.getMainQuestDataMap().get(mainQuest.getParentQuestId());
+            out.append("m").append(mainQuest.getParentQuestId()).append(" ")
+                    .append(data == null ? "" : text(data.getTitleTextMapHash())).append("\n");
+            for (var step : steps) {
+                out.append("  ").append(step.getSubQuestId()).append(" ")
+                        .append(stepText(step)).append("\n");
+            }
+        }
+        return shown == 0 ? "No active quests." : out.toString().stripTrailing();
+    }
+
+    private static String stepText(GameQuest step) {
+        var desc = text(step.getQuestData().getStepDescTextMapHash());
+        if (!desc.isEmpty()) return desc;
+        // Steps the quest log doesn't show often only have a placeholder like "[TH] - ...".
+        var fallback = text(step.getQuestData().getDescTextMapHash());
+        return fallback.startsWith("[") ? "" : fallback;
+    }
+
+    private static String text(long hash) {
+        if (hash == 0) return "";
+        var strings = emu.grasscutter.utils.lang.Language.getTextMapKey(hash);
+        var value = strings == null ? null : strings.get("EN");
+        return value == null || value.startsWith("TEXT_") ? "" : value;
     }
 
     private boolean addSubQuest(Player targetPlayer, int questId) {
