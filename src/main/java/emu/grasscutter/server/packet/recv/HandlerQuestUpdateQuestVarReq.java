@@ -21,12 +21,12 @@ public class HandlerQuestUpdateQuestVarReq extends PacketHandler {
         if (mainQuest == null && subQuest != null) {
             mainQuest = subQuest.getMainQuest();
         }
-        // A step of the host that is only shown to this guest changes the host's quest.
-        var hostQuest = questManager.getHostQuests().getMainQuestOfStep(req.getQuestId());
-        if (hostQuest == null && mainQuest == null) {
-            hostQuest = questManager.getHostQuests().getMainQuest(req.getParentQuestId());
+        // A step of another player that is only shown to this one changes the other player's quest.
+        var shownQuest = questManager.getSharedQuests().getMainQuestOfStep(req.getQuestId());
+        if (shownQuest == null && (mainQuest == null || mainQuest.isFinished())) {
+            shownQuest = questManager.getSharedQuests().getMainQuest(req.getParentQuestId());
         }
-        if (hostQuest != null) mainQuest = hostQuest;
+        if (shownQuest != null) mainQuest = shownQuest;
 
         if (mainQuest == null) {
             session.send(new PacketQuestUpdateQuestVarRsp(req, Retcode.RET_QUEST_NOT_EXIST));

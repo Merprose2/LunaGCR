@@ -6,6 +6,7 @@ import emu.grasscutter.Grasscutter;
 import emu.grasscutter.game.drop.DropSystem;
 import emu.grasscutter.game.entity.EntityGadget;
 import emu.grasscutter.game.entity.gadget.chest.BossChestInteractHandler;
+import emu.grasscutter.game.entity.gadget.chest.NormalChestInteractHandler;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.WatcherTriggerType;
 import emu.grasscutter.net.proto.*;
@@ -49,7 +50,7 @@ public class GadgetChest extends GadgetContent {
                     var quests = player.getQuestManager();
                     var host = player.getWorld().getHost();
                     boolean forbidden =
-                            player != host
+                            (player != host || getGadget().isLootCopy())
                                     && (!quests.isCoopQuesting()
                                             || (!quests.isSharingLoot() && getGadget().isCollectedBy(player)));
                     if (forbidden || getGadget().getState() == ScriptGadgetState.ChestOpened) {
@@ -155,7 +156,9 @@ public class GadgetChest extends GadgetContent {
                             this.getGadget(),
                             InteractTypeOuterClass.InteractType.InteractType_INTERACT_OPEN_CHEST,
                             InterOpType.InterOpType_INTER_OP_FINISH));
-            if (!(handler instanceof BossChestInteractHandler)) {
+            boolean shared =
+                    handler instanceof NormalChestInteractHandler && player.getQuestManager().isCoopQuesting();
+            if (!(handler instanceof BossChestInteractHandler) && !shared) {
                 ProgressTriggers.onChestOpened(
                         player, getGadget().getGadgetId(), player.getSceneId(), getGadget().getPosition());
             }

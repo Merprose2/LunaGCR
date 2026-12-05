@@ -29,7 +29,7 @@ public final class QuestManager extends BasePlayerManager {
     @Getter private final Player player;
 
     @Getter private final Int2ObjectMap<GameMainQuest> mainQuests;
-    @Getter private final HostQuestView hostQuests;
+    @Getter private final SharedQuestView sharedQuests;
     @Getter private Int2ObjectMap<int[]> acceptProgressLists;
     @Getter private final List<Integer> loggedQuests;
 
@@ -66,7 +66,7 @@ public final class QuestManager extends BasePlayerManager {
         super(player);
 
         this.player = player;
-        this.hostQuests = new HostQuestView(player);
+        this.sharedQuests = new SharedQuestView(player);
         // Quest events run on the quest event thread while login, commands and packets run on
         // session threads; both change these maps, so they must not be plain hash maps.
         this.mainQuests = Int2ObjectMaps.synchronize(new Int2ObjectOpenHashMap<>());
@@ -499,7 +499,7 @@ public final class QuestManager extends BasePlayerManager {
                             if (inside) this.getPlayer().onEnterRegion(region);
                         }
                     });
-            this.hostQuests.checkRegions();
+            this.sharedQuests.checkRegions();
         } catch (Exception e) {
             Grasscutter.getLogger().debug("Quest region check failed", e);
         }
@@ -584,7 +584,7 @@ public final class QuestManager extends BasePlayerManager {
     }
 
     /** Whether nothing happened in this quest yet, so there is nothing to rewind at login. */
-    private static boolean isOnlyWaiting(GameMainQuest mainQuest) {
+    static boolean isOnlyWaiting(GameMainQuest mainQuest) {
         return mainQuest.getChildQuests().values().stream()
                 .filter(q -> q.getState() != QuestState.QUEST_STATE_UNSTARTED)
                 .allMatch(
@@ -916,11 +916,11 @@ public final class QuestManager extends BasePlayerManager {
         }
     }
 
-    /** A quest of this player changed: updates what guests see of the host's quests. */
-    void onQuestsChanged() {
-        this.hostQuests.queueSync();
+    /** A quest of this player changed, or who is in the world: updates what players see of each other's quests. */
+    public void onQuestsChanged() {
+        this.sharedQuests.queueSync();
         this.getCoopPartners()
-                .forEach(partner -> partner.getQuestManager().getHostQuests().queueSync());
+                .forEach(partner -> partner.getQuestManager().getSharedQuests().queueSync());
     }
 
     boolean isWaitingForTalk(int talkId) {

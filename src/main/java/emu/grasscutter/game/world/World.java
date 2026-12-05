@@ -310,6 +310,7 @@ public class World implements Iterable<Player> {
                                 victim.getPosition()));
             }
         } else {
+            this.getPlayers().forEach(p -> p.getQuestManager().getSharedQuests().queueSync());
             this.broadcastPacket(
                     new PacketPlayerChatNotify(
                             player,

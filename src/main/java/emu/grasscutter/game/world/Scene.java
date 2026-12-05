@@ -97,6 +97,7 @@ public class Scene {
     @Getter private final SceneGalleryManager galleryManager = new SceneGalleryManager(this);
     @Getter private final Map<Long, FatherChallenge> fatherChallenges = new ConcurrentHashMap<>();
     @Getter private final GuestQuestGroups guestQuestGroups = new GuestQuestGroups(this);
+    private final MissingLoot missingLoot = new MissingLoot(this);
 
     public static long fatherChallengeKey(int groupId, int index) {
         return (((long) groupId) << 32) | (index & 0xFFFFFFFFL);
@@ -1372,6 +1373,7 @@ public class Scene {
 
 		this.scriptManager.checkRegions();
 		this.scriptManager.tickSealBattles();
+		this.missingLoot.onTick();
 
         if (challenge != null) {
             challenge.onCheckTimeOut();

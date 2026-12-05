@@ -496,7 +496,7 @@ public final class DropSystem extends BaseGameSystem {
      * Chest rewards belong to whoever opens it. With Shared Loot on, everyone in the chest's scene
      * gets their own, unless they already had that chest.
      */
-    private List<Player> claimChestRewards(GameEntity chest, Player opener) {
+    public List<Player> claimChestRewards(GameEntity chest, Player opener) {
         var host = chest.getWorld().getHost();
         if (!opener.getQuestManager().isCoopQuesting()) return List.of(opener);
 
@@ -505,7 +505,7 @@ public final class DropSystem extends BaseGameSystem {
             if (player != opener && !opener.getQuestManager().isSharingLoot()) continue;
             if (chest instanceof EntityGadget gadget) {
                 // For the owner the chest itself remembers that it was opened.
-                if (player != host) {
+                if (player != host || gadget.isLootCopy()) {
                     if (gadget.isCollectedBy(player)) continue;
                     gadget.markCollectedBy(player);
                 }

@@ -1672,6 +1672,30 @@ public class SceneScriptManager {
                         || group.getDeadEntities().contains(configId));
     }
 
+    /** A chest or pickup the world's owner already has, for guests who miss it. */
+    public EntityGadget createLootCopy(SceneGroup group, SceneGadget g) {
+        // A gather point only holds the thing to pick up, so that is placed right away.
+        var data = GameData.getGadgetDataMap().get(g.gadget_id);
+        var gather = GameData.getGatherDataMap().get(g.point_type);
+        int gadgetId =
+                data != null && data.getType() == EntityType.GatherPoint && gather != null
+                        ? gather.getGadgetId()
+                        : g.gadget_id;
+        if (GameData.getGadgetDataMap().get(gadgetId) == null) return null;
+        var entity = new EntityGadget(getScene(), gadgetId, g.pos);
+        entity.setLootCopy(true);
+        entity.setBlockId(group.block_id);
+        entity.setConfigId(g.config_id);
+        entity.setGroupId(group.id);
+        entity.getRotation().set(g.rot);
+        // Whatever kept a chest locked is solved in this world.
+        entity.setState(ScriptGadgetState.Default);
+        entity.setPointType(g.point_type);
+        entity.setMetaGadget(g);
+        entity.buildContent();
+        return entity;
+    }
+
     public EntityGadget createGadget(int groupId, int blockId, SceneGadget g) {
         return createGadget(groupId, blockId, g, g.state);
     }

@@ -16,7 +16,7 @@ public class HandlerQuestTransmitReq extends PacketHandler {
         var questManager = session.getPlayer().getQuestManager();
         var mainQuest = questManager.getMainQuestById(req.getQuestId() / 100);
         if (mainQuest == null) {
-            mainQuest = questManager.getHostQuests().getMainQuestOfStep(req.getQuestId());
+            mainQuest = questManager.getSharedQuests().getMainQuestOfStep(req.getQuestId());
         }
 
         var posAndRot = new ArrayList<Position>();

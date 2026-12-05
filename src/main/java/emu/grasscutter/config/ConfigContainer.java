@@ -384,10 +384,16 @@ public class ConfigContainer {
              */
             public boolean sharedLoot = true;
             /**
-             * With {@link #coop} on: guests see the host's quests they are not on and can help with them
-             * while they are in the host's world. Their own progress in those quests does not change.
+             * With {@link #coop} on: players see each other's quests they are not on, or already finished,
+             * and can help with them while they are in the same world. Only the progress of the one whose
+             * quest it is changes.
              */
             public boolean hostQuests = false;
+            /**
+             * With {@link #coop} on: every player in a Co-Op world uses a full team, instead of sharing the
+             * four places. The official game doesn't do this.
+             */
+            public boolean fullTeams = false;
         }
 		
         public static class BirthdayMailOptions {

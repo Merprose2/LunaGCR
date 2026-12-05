@@ -72,6 +72,9 @@ public class EntityGadget extends EntityBaseGadget {
 
     @Getter private boolean interactEnabled = true;
 
+    /** Loot the world's owner already has, shown for guests who miss it. See MissingLoot. */
+    @Getter @Setter private boolean lootCopy;
+
     public EntityGadget(Scene scene, int gadgetId, Position pos) {
         this(scene, gadgetId, pos, null, null);
     }
@@ -167,7 +170,7 @@ public class EntityGadget extends EntityBaseGadget {
     public void setState(int state) {
         this.state = state;
         // Cache the gadget state
-        if (metaGadget != null && metaGadget.group != null) {
+        if (!lootCopy && metaGadget != null && metaGadget.group != null) {
             var instance = getScene().getScriptManager().getGroupInstanceById(metaGadget.group.id);
             if (instance != null) instance.cacheGadgetState(metaGadget, state);
         }
@@ -191,6 +194,7 @@ public class EntityGadget extends EntityBaseGadget {
         this.setState(state);
         ticksSinceChange = getScene().getSceneTimeSeconds();
         this.getScene().broadcastPacket(new PacketGadgetStateNotify(this, state));
+        if (this.lootCopy) return; // The scripts had their event when the owner took it.
         getScene()
                 .getScriptManager()
                 .callEvent(
@@ -273,6 +277,7 @@ public class EntityGadget extends EntityBaseGadget {
     }
 
     public boolean isCollectedOculus() {
+        if (this.lootCopy) return false;
         String key = getOculusKey();
         Player host = getScene().getWorld().getHost();
         if (host == null) return false;
@@ -295,15 +300,13 @@ public class EntityGadget extends EntityBaseGadget {
     /** Whether the player already got this one-time loot, in Co-Op or in their own world. */
     public boolean isCollectedBy(Player player) {
         if (!this.isOneTimeLoot()) return false;
-        if (player.getPlayerProgress()
-                .hasCollectedInCoop(getScene().getId(), getGroupId(), getConfigId())) {
-            return true;
-        }
-        var group = DatabaseHelper.loadGroupInstance(getGroupId(), player);
-        return group != null
-                && (group.getDeadEntities().contains(getConfigId())
-                        || Integer.valueOf(ScriptGadgetState.ChestOpened)
-                                .equals(group.getCachedGadgetStates().get(getConfigId())));
+        // The owner's groups are in use here, so the stored ones can be out of date.
+        var group =
+                player == getScene().getWorld().getHost()
+                        ? getScene().getScriptManager().getGroupInstanceById(getGroupId())
+                        : DatabaseHelper.loadGroupInstance(getGroupId(), player);
+        return MissingLoot.hasCollected(
+                player, group, getScene().getId(), getGroupId(), getConfigId());
     }
 
     public void markCollectedBy(Player player) {
@@ -330,9 +333,26 @@ public class EntityGadget extends EntityBaseGadget {
         }
 
         String oculusKey = getOculusKey();
+        if (getContent() instanceof GadgetGatherObject
+                && this.isOneTimeLoot()
+                && player.getQuestManager().isSharingLoot()
+                && this.isCollectedBy(player)) {
+            // Someone who already has it can still take it for those who don't.
+            synchronized (this) {
+                if (getScene().getEntityById(getId()) == this && this.shareGathered(player, oculusKey)) {
+                    getScene()
+                            .broadcastPacket(
+                                    new PacketGadgetInteractRsp(
+                                            this,
+                                            InteractTypeOuterClass.InteractType.InteractType_INTERACT_GATHER));
+                    getScene().removeEntity(this, VisionTypeOuterClass.VisionType.VisionType_VISION_PICKUP);
+                    return;
+                }
+            }
+        }
         if (oculusKey == null) {
             // A guest cannot take a one-time pickup again that they already have.
-            if (player != getScene().getWorld().getHost()
+            if ((player != getScene().getWorld().getHost() || this.lootCopy)
                     && (getContent() instanceof GadgetGatherObject
                             || getContent() instanceof GadgetGatherPoint)
                     && player.getQuestManager().isCoopQuesting()
@@ -351,6 +371,7 @@ public class EntityGadget extends EntityBaseGadget {
                 // not killed: the official client only plays the absorb/pickup animation when the
                 // gadget disappears with VISION_PICKUP. Chests/worktops keep the normal removal.
                 if (getContent() instanceof GadgetGatherObject) {
+                    this.rememberPickup(player);
                     getScene().removeEntity(this, VisionTypeOuterClass.VisionType.VisionType_VISION_PICKUP);
                 } else {
                     getScene().killEntity(this);
@@ -363,7 +384,8 @@ public class EntityGadget extends EntityBaseGadget {
         var progress = player.getPlayerProgress();
         boolean guest = player != getScene().getWorld().getHost();
         if ((guest && !player.getQuestManager().isCoopQuesting())
-                || progress.hasCollectedOculus(oculusKey)) {
+                || progress.hasCollectedOculus(oculusKey)
+                || ((guest || this.lootCopy) && this.isCollectedBy(player))) {
             player.sendPacket(
                     new PacketGadgetInteractRsp(
                             getId(),
@@ -384,20 +406,37 @@ public class EntityGadget extends EntityBaseGadget {
         }
     }
 
-    /** With Shared Loot on, what one player gathers is also given to the others in the scene. */
-    private void shareGathered(Player gatherer, @Nullable String oculusKey) {
+    /** A one-time pickup (Geoculi and the like) does not come back once the world's owner has it. */
+    private void rememberPickup(Player player) {
+        if (this.lootCopy || !this.isOneTimeLoot()) return;
+        boolean forOwner =
+                player == getScene().getWorld().getHost() || player.getQuestManager().isSharingLoot();
+        var group = getScene().getScriptManager().getGroupInstanceById(getGroupId());
+        if (!forOwner || group == null) return;
+        group.getDeadEntities().add(getConfigId());
+        group.save();
+    }
+
+    /**
+     * With Shared Loot on, what one player gathers is also given to the others in the scene.
+     *
+     * @return Whether anyone got it.
+     */
+    private boolean shareGathered(Player gatherer, @Nullable String oculusKey) {
         int itemId =
                 switch (getContent()) {
                     case GadgetGatherObject object -> object.getItemId();
                     case GadgetGatherPoint point -> point.getItemId();
                     case null, default -> 0;
                 };
-        if (itemId <= 0 || !gatherer.getQuestManager().isCoopQuesting()) return;
+        if (itemId <= 0 || !gatherer.getQuestManager().isCoopQuesting()) return false;
         if (oculusKey == null) this.markCollectedBy(gatherer);
+        boolean given = false;
         for (var partner : gatherer.getQuestManager().getLootPartners()) {
             // An Oculus counts once per player, in whichever world it was collected.
             if (oculusKey != null) {
-                if (partner.getPlayerProgress().hasCollectedOculus(oculusKey)) continue;
+                if (this.isCollectedBy(partner)
+                        || partner.getPlayerProgress().hasCollectedOculus(oculusKey)) continue;
                 partner.getPlayerProgress().markOculusCollected(oculusKey);
             } else {
                 if (this.isCollectedBy(partner)) continue;
@@ -405,7 +444,9 @@ public class EntityGadget extends EntityBaseGadget {
             }
             partner.getInventory().addItem(new GameItem(itemId, 1), ActionReason.Gather);
             if (oculusKey != null) partner.save();
+            given = true;
         }
+        return given;
     }
 
     @Override
@@ -432,6 +473,7 @@ public class EntityGadget extends EntityBaseGadget {
     @Override
     public void onDeath(int killerId) {
         super.onDeath(killerId); // Invoke super class's onDeath() method.
+        if (this.lootCopy) return;
 
         // Trigger item drops for breakable ores / crates only.
         // NOTE: plain click-to-gather objects (flowers, mushrooms, etc.) already receive

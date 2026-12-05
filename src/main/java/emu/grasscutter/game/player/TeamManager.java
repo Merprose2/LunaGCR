@@ -294,6 +294,9 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
 
     public int getMaxTeamSize() {
         if (this.getPlayer().isInMultiplayer()) {
+            if (GAME_OPTIONS.questing.fullTeams && this.getPlayer().getQuestManager().isCoopQuesting()) {
+                return GAME_OPTIONS.avatarLimits.singlePlayerTeam;
+            }
             int max = GAME_OPTIONS.avatarLimits.multiplayerTeam;
             if (this.getPlayer().getWorld().getHost() == this.getPlayer()) {
                 return Math.max(1, (int) Math.ceil(max / (double) this.getWorld().getPlayerCount()));

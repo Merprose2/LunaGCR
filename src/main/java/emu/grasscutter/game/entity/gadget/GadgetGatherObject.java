@@ -111,7 +111,9 @@ public final class GadgetGatherObject extends GadgetContent {
         if (getGadget().getMetaGadget() != null) {
             ScriptArgs.setEventSource(getGadget().getMetaGadget().config_id);
         }
-        getGadget().getScene().getScriptManager().callEvent(ScriptArgs);
+        if (!getGadget().isLootCopy()) {
+            getGadget().getScene().getScriptManager().callEvent(ScriptArgs);
+        }
 
         getGadget()
                 .getScene()

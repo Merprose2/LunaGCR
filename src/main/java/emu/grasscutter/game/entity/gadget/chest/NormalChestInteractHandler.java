@@ -2,9 +2,10 @@ package emu.grasscutter.game.entity.gadget.chest;
 
 import emu.grasscutter.game.entity.gadget.GadgetChest;
 import emu.grasscutter.game.player.Player;
+import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.world.ChestReward;
 import emu.grasscutter.server.event.player.PlayerOpenChestEvent;
-import java.util.Random;
+import java.util.*;
 
 public class NormalChestInteractHandler implements ChestInteractHandler {
     private final ChestReward chestReward;
@@ -25,23 +26,19 @@ public class NormalChestInteractHandler implements ChestInteractHandler {
         event.call();
         if (event.isCanceled()) return true;
 
-        player.earnExp(chestReward.getAdvExp());
-        player.getInventory().addItem(201, chestReward.getResin());
-
         var mora = chestReward.getMora() * (1 + (player.getWorldLevel() - 1) * 0.5);
-        player.getInventory().addItem(202, (int) mora);
-
-        // The items below are shared when they are picked up.
-        for (var partner : player.getQuestManager().getLootPartners()) {
-            partner.earnExp(chestReward.getAdvExp());
-            partner.getInventory().addItem(201, chestReward.getResin());
-            partner.getInventory().addItem(202, (int) mora);
+        // With Seamless Co-Op on, only those who didn't have this chest yet.
+        var receivers = player.getServer().getDropSystem().claimChestRewards(chest.getGadget(), player);
+        for (var receiver : receivers) {
+            receiver.earnExp(chestReward.getAdvExp());
+            receiver.getInventory().addItem(201, chestReward.getResin());
+            receiver.getInventory().addItem(202, (int) mora);
         }
 
         for (int i = 0; i < chestReward.getContent().size(); i++) {
             var item = chestReward.getContent().get(i);
             if (!isChestItem(item.getItemId())) continue;
-            chest.getGadget().getScene().addItemEntity(item.getItemId(), item.getCount(), chest.getGadget());
+            this.giveItem(chest, player, receivers, item.getItemId(), item.getCount());
         }
 
         var random = new Random(System.currentTimeMillis());
@@ -49,13 +46,21 @@ public class NormalChestInteractHandler implements ChestInteractHandler {
                 chestReward.getRandomContent().stream().filter(item -> isChestItem(item.getItemId())).toList();
         for (int i = 0; i < chestReward.getRandomCount() && !randomPool.isEmpty(); i++) {
             var item = randomPool.get(random.nextInt(randomPool.size()));
-            chest
-                    .getGadget()
-                    .getScene()
-                    .addItemEntity(item.getItemId(), item.getCount(), chest.getGadget());
+            this.giveItem(chest, player, receivers, item.getItemId(), item.getCount());
         }
 
         return true;
+    }
+
+    private void giveItem(
+            GadgetChest chest, Player opener, List<Player> receivers, int itemId, int count) {
+        if (!opener.getQuestManager().isCoopQuesting()) {
+            chest.getGadget().getScene().addItemEntity(itemId, count, chest.getGadget());
+            return;
+        }
+        // Anyone could pick it up from the ground, so it goes straight to the right players.
+        receivers.forEach(
+                receiver -> receiver.getInventory().addItem(itemId, count, ActionReason.OpenChest));
     }
 
     /**
