@@ -8,6 +8,12 @@ import emu.grasscutter.server.game.GameSession;
 public class HandlerForgeQueueManipulateReq extends PacketHandler {
     @Override
     public void handle(GameSession session, byte[] header, byte[] payload) throws Exception {
+        // The field numbers of this request aren't confirmed for 7.0 yet.
+        emu.grasscutter.Grasscutter.getLogger()
+                .info(
+                        "ForgeQueueManipulateReq from uid {}: {}",
+                        session.getPlayer().getUid(),
+                        emu.grasscutter.server.game.GameServerPacketHandler.describeWire(payload));
         ForgeQueueManipulateReq req = ForgeQueueManipulateReq.parseFrom(payload);
         session.getPlayer().getForgingManager().handleForgeQueueManipulateReq(req);
     }

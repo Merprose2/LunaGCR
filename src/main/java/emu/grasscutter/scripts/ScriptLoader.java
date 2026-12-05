@@ -115,7 +115,38 @@ public class ScriptLoader {
 
         scriptLib = new ScriptLib();
         scriptLibLua = CoerceJavaToLua.coerce(scriptLib);
-        ctx.globals.set("ScriptLib", scriptLibLua);
+        ctx.globals.set("ScriptLib", scriptLibProxy(scriptLibLua));
+    }
+
+    /**
+     * Scripts see ScriptLib through this table. Some log without passing their context first, like
+     * ScriptLib.PrintLog("text"), which the game accepts.
+     */
+    private static LuaValue scriptLibProxy(LuaValue lib) {
+        var proxy = new LuaTable();
+        var meta = new LuaTable();
+        meta.set(
+                LuaValue.INDEX,
+                new org.luaj.vm2.lib.TwoArgFunction() {
+                    @Override
+                    public LuaValue call(LuaValue table, LuaValue key) {
+                        return lib.get(key);
+                    }
+                });
+        proxy.setmetatable(meta);
+        for (var name : List.of("PrintLog", "PrintContextLog")) {
+            proxy.set(
+                    name,
+                    new org.luaj.vm2.lib.VarArgFunction() {
+                        @Override
+                        public Varargs invoke(Varargs args) {
+                            var message = args.arg1().isuserdata() ? args.arg(2) : args.arg1();
+                            scriptLib.PrintLog(message.tojstring());
+                            return LuaValue.NONE;
+                        }
+                    });
+        }
+        return proxy;
     }
 
     private static <T extends Enum<T>> void addEnumByOrdinal(
