@@ -231,9 +231,14 @@ public class ScriptLib {
         logger.debug("[LUA] Call ActiveChallenge with {},{},{},{},{},{}", challengeId, challengeIndex, timeLimitOrGroupId, groupId, objectiveKills, param5);
 
         var scene = getSceneScriptManager().getScene();
-        var existingChallenge = scene.getChallenge();
-        if (existingChallenge != null && existingChallenge.inProgress()) {
-            logger.warn("ActiveChallenge: tried to create challenge while one is already in progress");
+        var existingChallenge = scene.getRunningChallenge();
+        if (existingChallenge != null) {
+            logger.warn(
+                    "ActiveChallenge: challenge {} of group {} not started, challenge {} of group {} is still running",
+                    challengeId,
+                    groupId,
+                    existingChallenge.getChallengeId(),
+                    existingChallenge.getGroup() == null ? 0 : existingChallenge.getGroup().id);
             return 0;
         }
 

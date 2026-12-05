@@ -1983,6 +1983,50 @@ public class Scene {
                 });
     }
 
+    /**
+     * The challenge running in this scene, or null. A challenge whose group is no longer loaded
+     * (and that is not a running outcrop fight) can never finish, so it is ended here instead of
+     * blocking every later challenge - such as a glide course - for the rest of the session.
+     */
+    public synchronized emu.grasscutter.game.dungeons.challenge.WorldChallenge getRunningChallenge() {
+        var challenge = this.getChallenge();
+        if (challenge == null || !challenge.inProgress()) {
+            return null;
+        }
+        var group = challenge.getGroup();
+        boolean stale =
+                group == null
+                        || (!this.blossomManager.ownsChallenge(challenge)
+                                && this.loadedGroups.stream().noneMatch(g -> g.id == group.id));
+        if (!stale) {
+            return challenge;
+        }
+        Grasscutter.getLogger()
+                .info(
+                        "Ending leftover challenge {} of group {}: its group is no longer loaded.",
+                        challenge.getChallengeId(),
+                        group == null ? 0 : group.id);
+        this.stopChallenge();
+        return null;
+    }
+
+    /** Ends the running challenge as failed and clears it. Returns false if none was running. */
+    public synchronized boolean stopChallenge() {
+        var challenge = this.getChallenge();
+        if (challenge == null) {
+            return false;
+        }
+        boolean running = challenge.inProgress();
+        try {
+            challenge.fail();
+        } catch (Exception e) {
+            challenge.setProgress(false);
+            Grasscutter.getLogger().warn("Stopping challenge {} failed cleanly", challenge.getChallengeId(), e);
+        }
+        this.setChallenge(null);
+        return running;
+    }
+
     public Set<Integer> getPlayerActiveGroups(Player player) {
         Position playerPosition = player.getPosition();
         Set<Integer> activeGroups = new HashSet<>();

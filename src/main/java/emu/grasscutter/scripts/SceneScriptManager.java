@@ -1099,7 +1099,7 @@ public class SceneScriptManager {
     }
 
     public void checkRegions() {
-        var challenge = this.scene.getChallenge();
+        var challenge = this.scene.getRunningChallenge();
         var course = challenge != null && challenge.inProgress()
                 ? GlidingCourse.forGroup(challenge.getGroup().id) : null;
         var previousGlidingPositions = challenge == lastGlidingChallenge ? lastGlidingPositions

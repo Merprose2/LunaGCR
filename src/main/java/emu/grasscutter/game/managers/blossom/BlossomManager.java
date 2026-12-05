@@ -725,6 +725,13 @@ public class BlossomManager {
         this.notifyIcon();
     }
 
+    /** Is this challenge the fight of one of the outcrops currently running? */
+    public boolean ownsChallenge(emu.grasscutter.game.dungeons.challenge.WorldChallenge challenge) {
+        synchronized (blossomActivities) {
+            return blossomActivities.stream().anyMatch(a -> a.getChallenge() == challenge);
+        }
+    }
+
     public void onTick() {
         int today = currentBlossomDay();
         if (today != this.lastBlossomDay) {
