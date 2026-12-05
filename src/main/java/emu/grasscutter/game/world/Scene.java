@@ -1956,6 +1956,33 @@ public class Scene {
                 Grasscutter.getConfig().server.game.loadEntitiesForPlayerRange);
     }
 
+    /** Scene id -> (group id, position) of the scene's ley line outcrop camps. */
+    private static final Map<Integer, List<it.unimi.dsi.fastutil.Pair<Integer, Position>>> OUTCROP_CAMPS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private List<it.unimi.dsi.fastutil.Pair<Integer, Position>> getOutcropCampGroups() {
+        return OUTCROP_CAMPS.computeIfAbsent(
+                this.getId(),
+                id -> {
+                    var camps = new ArrayList<it.unimi.dsi.fastutil.Pair<Integer, Position>>();
+                    var blocks = this.getScriptManager().getBlocks();
+                    if (blocks == null) return camps;
+                    for (var block : blocks.values()) {
+                        if (block.groups == null) this.getScriptManager().loadBlockFromScript(block);
+                        if (block.groups == null) continue;
+                        for (var group : block.groups.values()) {
+                            if (group.dynamic_load
+                                    && group.pos != null
+                                    && BlossomManager.isBlossomCampGroup(group.id)) {
+                                camps.add(it.unimi.dsi.fastutil.Pair.of(group.id, group.pos));
+                            }
+                        }
+                    }
+                    Grasscutter.getLogger().debug("Scene {}: {} outcrop camps stream by distance.", id, camps.size());
+                    return camps;
+                });
+    }
+
     public Set<Integer> getPlayerActiveGroups(Player player) {
         Position playerPosition = player.getPosition();
         Set<Integer> activeGroups = new HashSet<>();
@@ -1968,6 +1995,16 @@ public class Scene {
                 if (grid != null) {
                     activeGroups.addAll(grid.getNearbyGroups(i, playerPosition));
                 }
+            }
+        }
+
+        // Ley line outcrop camps are dynamic_load, so the grids leave them out, and a camp can lie
+        // outside its own block's bounds, so the block scan below can miss it too. Without this the map
+        // lists outcrops that never appear.
+        int campRange = Grasscutter.getConfig().server.game.loadEntitiesForPlayerRange;
+        for (var camp : this.getOutcropCampGroups()) {
+            if (distance2d(playerPosition, camp.right()) <= campRange) {
+                activeGroups.add(camp.left());
             }
         }
 
