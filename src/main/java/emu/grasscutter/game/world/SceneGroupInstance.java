@@ -27,6 +27,15 @@ public final class SceneGroupInstance {
 
     @Getter @Setter private int lastTimeRefreshed;
 
+    /** Flow groups: suites that were added to the active one. */
+    @Getter private Set<Integer> extraSuites = new HashSet<>();
+
+    /** Flow groups: the active suite was chosen for the next time the group loads. */
+    @Getter @Setter private boolean suitePending;
+
+    /** A script ended this group: it stays until it unloads and never comes back. */
+    @Getter @Setter private boolean ended;
+
     public SceneGroupInstance(SceneGroup group, Player owner) {
         this.luaGroup = group;
         this.groupId = group.id;
@@ -65,7 +74,10 @@ public final class SceneGroupInstance {
 
     public void cacheGadgetState(SceneGadget g, int state) {
         boolean opened = state == emu.grasscutter.scripts.constants.ScriptGadgetState.ChestOpened;
-        if (!g.persistent && !opened) return; // Only persistent gadgets, and chests once opened
+        boolean flow = g.group != null && g.group.isFlow();
+        if (!g.persistent && !opened && !flow) {
+            return; // Only persistent gadgets, flow groups, and chests once opened
+        }
         var old = cachedGadgetStates.put(g.config_id, state);
         // An opened chest stays opened: write it now rather than only when the group unloads,
         // which a relog or a crash can skip.
@@ -91,8 +103,24 @@ public final class SceneGroupInstance {
         other.cachedVariables.forEach(this.cachedVariables::putIfAbsent);
     }
 
+    /** Forgets the progress in this group, but not which chests were opened or things picked up. */
+    public void forgetFlowState() {
+        this.cachedGadgetStates
+                .values()
+                .removeIf(
+                        state -> state != emu.grasscutter.scripts.constants.ScriptGadgetState.ChestOpened);
+        this.deadEntities.removeIf(
+                id -> {
+                    var gadget = this.luaGroup.gadgets.get(id);
+                    return gadget == null || !gadget.isOneoff;
+                });
+    }
+
     /** Forgets all progress in this group. */
     public void reset() {
+        this.extraSuites.clear();
+        this.suitePending = false;
+        this.ended = false;
         this.targetSuiteId = 0;
         this.activeSuiteId = 0;
         this.deadEntities.clear();

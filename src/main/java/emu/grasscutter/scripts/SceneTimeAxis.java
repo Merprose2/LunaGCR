@@ -3,44 +3,82 @@ package emu.grasscutter.scripts;
 import emu.grasscutter.scripts.constants.EventType;
 import emu.grasscutter.scripts.data.ScriptArgs;
 import java.util.*;
-import lombok.*;
+import lombok.Getter;
 
-@Getter
-@RequiredArgsConstructor
+/** Calls EVENT_TIME_AXIS_PASS at each of its points. The event says which point it is, from 1. */
 public final class SceneTimeAxis {
-    private final Timer timer = new Timer(true);
-
     private final SceneScriptManager handle;
-    private final int groupId;
-
-    private final String identifier;
-    private final long delayMillis;
+    @Getter private final int groupId;
+    @Getter private final String identifier;
+    private final long[] points;
     private final boolean loop;
 
-    /** Schedules the task to run. */
-    public void start() {
-        if (this.loop) {
-            this.timer.scheduleAtFixedRate(new Task(), this.delayMillis, this.delayMillis);
-        } else {
-            this.timer.schedule(new Task(), this.delayMillis);
-        }
+    private Timer timer;
+    private int next;
+    /** How far the axis was when it last paused or passed a point. */
+    private long position;
+
+    private long startedAt;
+
+    /**
+     * @param points Milliseconds from the start of the axis, in order.
+     */
+    public SceneTimeAxis(
+            SceneScriptManager handle, int groupId, String identifier, long[] points, boolean loop) {
+        this.handle = handle;
+        this.groupId = groupId;
+        this.identifier = identifier;
+        this.points = points;
+        this.loop = loop;
     }
 
-    /** Terminates a repeating task. */
-    public void stop() {
-        this.timer.cancel();
+    /** Starts the axis, or continues it after a pause. */
+    public synchronized void start() {
+        if (this.timer != null || this.next >= this.points.length) return;
+        this.timer = new Timer(true);
+        this.startedAt = System.currentTimeMillis();
+        this.scheduleNext();
     }
 
-    final class Task extends TimerTask {
-        @Override
-        public void run() {
-            // Invoke script event.
-            SceneTimeAxis.this.handle.callEvent(
-                    new ScriptArgs(SceneTimeAxis.this.groupId, EventType.EVENT_TIME_AXIS_PASS)
-                            .setEventSource(SceneTimeAxis.this.identifier));
-            if (!SceneTimeAxis.this.loop) {
-                SceneTimeAxis.this.stop();
+    public synchronized void pause() {
+        if (this.timer == null) return;
+        this.position += System.currentTimeMillis() - this.startedAt;
+        this.stop();
+    }
+
+    public synchronized void stop() {
+        if (this.timer != null) this.timer.cancel();
+        this.timer = null;
+    }
+
+    private void scheduleNext() {
+        var current = this.timer;
+        current.schedule(
+                new TimerTask() {
+                    @Override
+                    public void run() {
+                        SceneTimeAxis.this.pass(current);
+                    }
+                },
+                Math.max(0, this.points[this.next] - this.position));
+    }
+
+    private void pass(Timer current) {
+        int point;
+        synchronized (this) {
+            if (this.timer != current) return; // It was stopped meanwhile.
+            this.position = this.points[this.next];
+            this.startedAt = System.currentTimeMillis();
+            point = ++this.next;
+            if (this.next == this.points.length && this.loop) {
+                this.next = 0;
+                this.position = 0;
             }
+            if (this.next < this.points.length) this.scheduleNext();
+            else this.stop();
         }
+        this.handle.callEvent(
+                new ScriptArgs(this.groupId, EventType.EVENT_TIME_AXIS_PASS, point)
+                        .setEventSource(this.identifier));
     }
 }

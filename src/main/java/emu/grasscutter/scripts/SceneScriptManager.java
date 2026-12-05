@@ -310,6 +310,180 @@ public class SceneScriptManager {
         return suite == null || !suite.sceneMonsters.isEmpty() ? 0 : config.end_suite;
     }
 
+    /** Puts a flow group into the suite it was in when it unloaded. */
+    public void loadFlowGroup(SceneGroupInstance instance) {
+        var group = instance.getLuaGroup();
+        var suite = group.getSuiteByIndex(instance.getActiveSuiteId());
+        if (suite == null) {
+            this.goToFlowSuite(instance, group.findInitSuiteIndex(0));
+            return;
+        }
+        if (instance.isSuitePending()) {
+            instance.setSuitePending(false);
+            instance.forgetFlowState();
+            instance.getCachedVariables().putAll(suite.flowVariables);
+        }
+        this.addFlowSuite(instance, suite, false, true);
+        for (int extra : List.copyOf(instance.getExtraSuites())) {
+            var extraSuite = group.getSuiteByIndex(extra);
+            if (extraSuite != null) this.addFlowSuite(instance, extraSuite, false, true);
+        }
+    }
+
+    /** Changes a flow group to exactly what the suite describes. */
+    public boolean goToFlowSuite(SceneGroupInstance instance, int suiteIndex) {
+        var group = instance.getLuaGroup();
+        var suite = group.getSuiteByIndex(suiteIndex);
+        if (suite == null) return false;
+
+        for (var old : group.suites) {
+            if (old != suite) this.removeFlowParts(group, old, List.of(suite));
+        }
+        instance.getExtraSuites().clear();
+        instance.setSuitePending(false);
+        instance.setActiveSuiteId(suiteIndex);
+        instance.setTargetSuiteId(0);
+        instance.setLastTimeRefreshed(getScene().getWorld().getGameTime());
+        instance.forgetFlowState();
+        instance.getCachedVariables().putAll(suite.flowVariables);
+        this.addFlowSuite(instance, suite, true, false);
+        return true;
+    }
+
+    /** Chooses the suite a flow group has the next time it loads, without changing anything now. */
+    public boolean setFlowSuite(SceneGroupInstance instance, int suiteIndex) {
+        if (instance.getLuaGroup().getSuiteByIndex(suiteIndex) == null) return false;
+        instance.setSuitePending(
+                instance.getActiveSuiteId() != suiteIndex
+                        && !instance.getExtraSuites().contains(suiteIndex));
+        instance.setActiveSuiteId(suiteIndex);
+        instance.getExtraSuites().clear();
+        instance.save();
+        return true;
+    }
+
+    /**
+     * Adds a suite to a flow group.
+     *
+     * @param complete Whether the parts that are already there get the state the suite gives them.
+     */
+    public boolean addExtraFlowSuite(SceneGroupInstance instance, int suiteIndex, boolean complete) {
+        var suite = instance.getLuaGroup().getSuiteByIndex(suiteIndex);
+        if (suite == null) return false;
+        if (instance.getActiveSuiteId() == suiteIndex) instance.setSuitePending(false);
+        else instance.getExtraSuites().add(suiteIndex);
+
+        this.addFlowSuite(instance, suite, complete, false);
+        if (complete) {
+            suite.flowVariables.forEach(
+                    (name, value) -> {
+                        var old = instance.getCachedVariables().put(name, value);
+                        if (old != null && old.equals(value)) return;
+                        this.callEvent(
+                                new ScriptArgs(
+                                                instance.getGroupId(),
+                                                EventType.EVENT_VARIABLE_CHANGE,
+                                                value,
+                                                old == null ? value : old)
+                                        .setEventSource(name));
+                    });
+        }
+        return true;
+    }
+
+    /** Takes a suite away from a flow group again, except for what its other suites need. */
+    public boolean removeExtraFlowSuite(SceneGroupInstance instance, int suiteIndex) {
+        var group = instance.getLuaGroup();
+        var suite = group.getSuiteByIndex(suiteIndex);
+        if (suite == null) return false;
+        instance.getExtraSuites().remove(suiteIndex);
+
+        var kept = new ArrayList<SceneSuite>();
+        if (instance.getActiveSuiteId() != suiteIndex) {
+            var active = group.getSuiteByIndex(instance.getActiveSuiteId());
+            if (active != null) kept.add(active);
+        }
+        for (int extra : instance.getExtraSuites()) {
+            var other = group.getSuiteByIndex(extra);
+            if (other != null) kept.add(other);
+        }
+        this.removeFlowParts(group, suite, kept);
+        return true;
+    }
+
+    private void addFlowSuite(
+            SceneGroupInstance instance, SceneSuite suite, boolean complete, boolean loading) {
+        var group = instance.getLuaGroup();
+        // Triggers that are still registered keep their place.
+        suite.sceneTriggers.stream()
+                .filter(t -> !this.getTriggersByEvent(t.getEvent()).contains(t))
+                .forEach(this::registerTrigger);
+        // The trigger that called this may be part of the suite, so it must stay registered.
+        suite.sceneTriggers.stream()
+                .filter(this.ongoingTriggers::contains)
+                .forEach(t -> t.setPreserved(true));
+
+        var toCreate = new ArrayList<GameEntity>();
+        for (var gadget : suite.sceneGadgets) {
+            int id = gadget.config_id;
+            boolean opened =
+                    Integer.valueOf(ScriptGadgetState.ChestOpened)
+                            .equals(instance.getCachedGadgetStates().get(id));
+            int state = suite.gadgetStates.getOrDefault(id, gadget.state);
+            if (loading || opened) state = instance.getCachedGadgetStates().getOrDefault(id, state);
+
+            var entity = scene.getEntityByConfigId(id, group.id);
+            if (entity instanceof EntityGadget present) {
+                if (complete && !opened) present.updateState(state);
+                continue;
+            }
+            // What was picked up stays gone. Other things can be set up again.
+            if (instance.getDeadEntities().contains(id) && (loading || gadget.isOneoff)) continue;
+
+            var created = createGadget(group.id, group.block_id, gadget, state);
+            if (created == null) continue;
+            instance.getDeadEntities().remove(id);
+            instance.getCachedGadgetStates().put(id, state);
+            toCreate.add(created);
+        }
+        for (var monster : suite.sceneMonsters) {
+            if (scene.getEntityByConfigId(monster.config_id, group.id) != null) continue;
+            if (loading && instance.getDeadEntities().contains(monster.config_id)) continue;
+            var created = createMonster(group.id, group.block_id, monster);
+            if (created == null) continue;
+            instance.getDeadEntities().remove(monster.config_id);
+            toCreate.add(created);
+        }
+        this.addEntities(toCreate);
+
+        suite.sceneRegions.stream()
+                .filter(r -> this.regions.values().stream().noneMatch(e -> e.getMetaRegion() == r))
+                .map(region -> new EntityRegion(this.getScene(), region))
+                .forEach(this::registerRegion);
+    }
+
+    private void removeFlowParts(SceneGroup group, SceneSuite suite, List<SceneSuite> kept) {
+        suite.sceneTriggers.stream()
+                .filter(t -> kept.stream().noneMatch(k -> k.sceneTriggers.contains(t)))
+                .forEach(this::deregisterTrigger);
+        suite.sceneRegions.stream()
+                .filter(r -> kept.stream().noneMatch(k -> k.sceneRegions.contains(r)))
+                .forEach(this::deregisterRegion);
+
+        var ids = new HashSet<Integer>(suite.gadgets);
+        ids.addAll(suite.monsters);
+        kept.forEach(k -> k.gadgets.forEach(ids::remove));
+        kept.forEach(k -> k.monsters.forEach(ids::remove));
+        var toRemove =
+                scene.getEntities().values().stream()
+                        .filter(e -> e.getGroupId() == group.id && ids.contains(e.getConfigId()))
+                        .filter(e -> e instanceof EntityGadget || e instanceof EntityMonster)
+                        .toList();
+        if (!toRemove.isEmpty()) {
+            scene.removeEntities(toRemove, VisionTypeOuterClass.VisionType.VisionType_VISION_MISS);
+        }
+    }
+
     /** Gadgets that another group's script removed, by group. */
     private final Map<Integer, Set<Integer>> killedGadgets = new ConcurrentHashMap<>();
 
@@ -370,6 +544,12 @@ public class SceneScriptManager {
             } else suiteIndex = group.findInitSuiteIndex(0);
         }
         if (suiteIndex == 0) return 0;
+
+        if (group.isFlow()) {
+            if (!this.goToFlowSuite(groupInstance, suiteIndex)) return 0;
+            callEvent(new ScriptArgs(groupInstance.getGroupId(), EventType.EVENT_GROUP_REFRESH));
+            return suiteIndex;
+        }
 
         if (group.id == BOREAS_ARENA_GROUP) {
             var epilogue = scene.getHost().getQuestManager().getQuestById(BOREAS_QUEST_EPILOGUE);
@@ -1394,6 +1574,37 @@ public class SceneScriptManager {
         return ret;
     }
 
+    /** Calls a function of a group's script from another group's script. */
+    public int executeGroupFunction(SceneGroup group, String name, LuaTable params) {
+        if (group.getBindings() == null
+                || !(group.getBindings().get(name) instanceof LuaValue func)
+                || !func.isfunction()) {
+            return 1;
+        }
+        // The function gets its own context, the caller's context, and then the parameters.
+        var context = ScriptLoader.getScriptLibLua();
+        var args = new LuaValue[params.length() + 2];
+        args[0] = context;
+        args[1] = context;
+        for (int i = 1; i <= params.length(); i++) args[i + 1] = params.get(i);
+
+        var lib = ScriptLoader.getScriptLib();
+        var caller = lib.getCurrentGroup().orElse(null);
+        lib.setCurrentGroup(group);
+        try {
+            var result =
+                    ScriptLoader.withBindings(
+                            group.getBindings(), () -> func.invoke(LuaValue.varargsOf(args)).arg1());
+            return result.isint() ? result.toint() : 0;
+        } catch (LuaError error) {
+            ScriptLib.logger.error("[LUA] call of {} failed in group {}", name, group.id, error);
+            return -1;
+        } finally {
+            if (caller == null) lib.removeCurrentGroup();
+            else lib.setCurrentGroup(caller);
+        }
+    }
+
     public LuaValue safetyCall(String name, LuaValue func, LuaValue args, SceneGroup group) {
         return safetyCall(name, func, args, group, ScriptLoader.getScriptLibLua());
     }
@@ -1759,7 +1970,9 @@ public class SceneScriptManager {
      * @param timeAxis The time axis.
      */
     public void initTimeAxis(SceneTimeAxis timeAxis) {
-        this.timeAxis.put(timeAxis.getIdentifier(), timeAxis);
+        var old =
+                this.timeAxis.put(timeAxis.getGroupId() + ":" + timeAxis.getIdentifier(), timeAxis);
+        if (old != null) old.stop();
     }
 
     /**
@@ -1767,11 +1980,27 @@ public class SceneScriptManager {
      *
      * @param identifier The identifier of the time axis.
      */
-    public void stopTimeAxis(String identifier) {
-        var timeAxis = this.timeAxis.get(identifier);
+    public void stopTimeAxis(int groupId, String identifier) {
+        var timeAxis = this.timeAxis.remove(groupId + ":" + identifier);
         if (timeAxis != null) {
             timeAxis.stop();
         }
+    }
+
+    public SceneTimeAxis getTimeAxis(int groupId, String identifier) {
+        return this.timeAxis.get(groupId + ":" + identifier);
+    }
+
+    /** Stops every time axis of a group. */
+    public void stopTimeAxes(int groupId) {
+        this.timeAxis
+                .values()
+                .removeIf(
+                        axis -> {
+                            if (axis.getGroupId() != groupId) return false;
+                            axis.stop();
+                            return true;
+                        });
     }
 
     public synchronized void onDestroy() {

@@ -2248,9 +2248,17 @@ public class Scene {
                 groupInstance = cachedInstance;
             }
 
-            this.getScriptManager()
-                    .refreshGroup(
-                            groupInstance, this.scriptManager.getFinishedSuite(groupInstance), false);
+            if (groupInstance.isEnded()) {
+                this.loadedGroups.add(group);
+                continue;
+            }
+            if (group.isFlow()) {
+                this.scriptManager.loadFlowGroup(groupInstance);
+            } else {
+                this.getScriptManager()
+                        .refreshGroup(
+                                groupInstance, this.scriptManager.getFinishedSuite(groupInstance), false);
+            }
 
             this.loadedGroups.add(group);
 
@@ -2289,6 +2297,7 @@ public class Scene {
         if (group.regions != null) {
             group.regions.values().forEach(getScriptManager()::deregisterRegion);
         }
+        this.getScriptManager().stopTimeAxes(group_id);
         if (challenge != null && group.id == challenge.getGroup().id) {
             challenge.fail();
         }

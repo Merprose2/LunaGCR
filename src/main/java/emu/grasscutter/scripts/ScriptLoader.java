@@ -91,6 +91,7 @@ public class ScriptLoader {
         addEnumByIntValue(ctx, ElementType.values(), "ElementType");
 
         addEnumByOrdinal(ctx, GroupKillPolicy.values(), "GroupKillPolicy");
+        addEnumByOrdinal(ctx, FlowSuiteOperatePolicy.values(), "FlowSuiteOperatePolicy");
         addEnumByOrdinal(ctx, SealBattleType.values(), "SealBattleType");
         addEnumByOrdinal(ctx, FatherChallengeProperty.values(), "FatherChallengeProperty");
         addEnumByOrdinal(ctx, ChallengeEventMarkType.values(), "ChallengeEventMarkType");

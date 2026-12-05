@@ -5,6 +5,7 @@ import emu.grasscutter.game.world.Position;
 import emu.grasscutter.scripts.ScriptLoader;
 import java.io.*;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.script.*;
 import lombok.*;
@@ -38,6 +39,12 @@ public final class SceneGroup {
 
     /* These are not script variables. */
     private transient boolean loaded;
+    /**
+     * Flow groups describe each suite completely, with the state of every gadget, and stay in the suite
+     * they reached.
+     */
+    @Getter private transient boolean flow;
+
     private transient CompiledScript script;
     private transient Bindings bindings;
     public String overrideScriptPath;
@@ -148,8 +155,12 @@ public final class SceneGroup {
                             .collect(Collectors.toMap(SceneTrigger::getName, y -> y, (a, b) -> a));
             this.triggers.values().forEach(t -> t.currentGroup = this);
 
+            this.flow = this.bindings.get("suite_disk") instanceof LuaTable;
             this.suites =
-                    ScriptLoader.getSerializer().toList(SceneSuite.class, this.bindings.get("suites"));
+                    this.flow
+                            ? readFlowSuites((LuaTable) this.bindings.get("suite_disk"))
+                            : ScriptLoader.getSerializer()
+                                    .toList(SceneSuite.class, this.bindings.get("suites"));
             this.regions =
                     ScriptLoader.getSerializer()
                             .toList(SceneRegion.class, this.bindings.get("regions"))
@@ -193,6 +204,42 @@ public final class SceneGroup {
 
         Grasscutter.getLogger().trace("Successfully loaded group {} in scene {}.", this.id, sceneId);
         return this;
+    }
+
+    private static List<SceneSuite> readFlowSuites(LuaTable disk) {
+        var suites = new ArrayList<SceneSuite>();
+        for (int i = 1; i <= disk.length(); i++) {
+            var data = disk.get(i);
+            var suite = new SceneSuite();
+            suite.monsters = new ArrayList<>();
+            suite.gadgets = new ArrayList<>();
+            suite.triggers = new ArrayList<>();
+            suite.regions = new ArrayList<>();
+            suite.gadgetStates = new HashMap<>();
+            suite.flowVariables = new HashMap<>();
+            forEach(data, "monsters", m -> suite.monsters.add(m.get("config_id").toint()));
+            forEach(
+                    data,
+                    "gadgets",
+                    g -> {
+                        suite.gadgets.add(g.get("config_id").toint());
+                        suite.gadgetStates.put(g.get("config_id").toint(), g.get("state").toint());
+                    });
+            forEach(data, "triggers", t -> suite.triggers.add(t.tojstring()));
+            forEach(data, "regions", r -> suite.regions.add(r.toint()));
+            forEach(
+                    data,
+                    "variables",
+                    v -> suite.flowVariables.put(v.get("name").tojstring(), v.get("value").toint()));
+            suites.add(suite);
+        }
+        return suites;
+    }
+
+    private static void forEach(LuaValue data, String list, Consumer<LuaValue> action) {
+        if (!data.istable() || !data.get(list).istable()) return;
+        var table = data.get(list);
+        for (int i = 1; i <= table.length(); i++) action.accept(table.get(i));
     }
 
     public int findInitSuiteIndex(int exclude_index) { // TODO: Investigate end index

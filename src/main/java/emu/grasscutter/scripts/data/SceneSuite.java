@@ -15,6 +15,11 @@ public class SceneSuite {
 
     public boolean ban_refresh = false;
 
+    /** Only for flow suites: the state of each gadget, and the group's variables in this suite. */
+    public transient Map<Integer, Integer> gadgetStates = Map.of();
+
+    public transient Map<String, Integer> flowVariables = Map.of();
+
     public transient List<SceneMonster> sceneMonsters = List.of();
     public transient List<SceneGadget> sceneGadgets = List.of();
     public transient List<SceneTrigger> sceneTriggers = List.of();

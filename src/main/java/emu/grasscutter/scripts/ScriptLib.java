@@ -673,7 +673,152 @@ public class ScriptLib {
 
     public int EndTimeAxis(String identifier) {
         logger.debug("[LUA] Call EndTimeAxis");
-        this.getSceneScriptManager().stopTimeAxis(identifier);
+        this.getCurrentGroup()
+                .ifPresent(group -> this.getSceneScriptManager().stopTimeAxis(group.id, identifier));
+        return 0;
+    }
+
+    public int EndAllTimeAxis() {
+        logger.debug("[LUA] Call EndAllTimeAxis");
+        this.getCurrentGroup().ifPresent(group -> this.getSceneScriptManager().stopTimeAxes(group.id));
+        return 0;
+    }
+
+    public int PauseTimeAxis(String identifier) {
+        logger.debug("[LUA] Call PauseTimeAxis with {}", identifier);
+        var axis = this.getSceneScriptManager().getTimeAxis(this.currentGroup.get().id, identifier);
+        if (axis == null) return 1;
+        axis.pause();
+        return 0;
+    }
+
+    public int ContinueTimeAxis(String identifier) {
+        logger.debug("[LUA] Call ContinueTimeAxis with {}", identifier);
+        var axis = this.getSceneScriptManager().getTimeAxis(this.currentGroup.get().id, identifier);
+        if (axis == null) return 1;
+        axis.start();
+        return 0;
+    }
+
+    /** The loaded flow group with this ID (0 is the calling group), or null if it isn't one. */
+    private SceneGroupInstance getFlowGroup(int groupId) {
+        int id = groupId == 0 && this.currentGroup.getIfExists() != null ? this.currentGroup.get().id : groupId;
+        var group = getSceneScriptManager().getGroupById(id);
+        return group == null || !group.isFlow() ? null : getSceneScriptManager().getGroupInstanceById(id);
+    }
+
+    public int GoToFlowSuite(int groupId, int suite) {
+        logger.debug("[LUA] Call GoToFlowSuite with {},{}", groupId, suite);
+        var instance = this.getFlowGroup(groupId);
+        if (instance == null || !getSceneScriptManager().goToFlowSuite(instance, suite)) return 1;
+        instance.save();
+        return 0;
+    }
+
+    public int SetFlowSuite(int groupId, int suite) {
+        logger.debug("[LUA] Call SetFlowSuite with {},{}", groupId, suite);
+        var instance = this.getFlowGroup(groupId);
+        return instance != null && getSceneScriptManager().setFlowSuite(instance, suite) ? 0 : 1;
+    }
+
+    public int AddExtraFlowSuite(int groupId, int suite, int policy) {
+        logger.debug("[LUA] Call AddExtraFlowSuite with {},{},{}", groupId, suite, policy);
+        var instance = this.getFlowGroup(groupId);
+        boolean complete = policy == FlowSuiteOperatePolicy.COMPLETE.ordinal();
+        if (instance == null || !getSceneScriptManager().addExtraFlowSuite(instance, suite, complete)) {
+            return 1;
+        }
+        instance.save();
+        return 0;
+    }
+
+    public int RemoveExtraFlowSuite(int groupId, int suite, int policy) {
+        logger.debug("[LUA] Call RemoveExtraFlowSuite with {},{},{}", groupId, suite, policy);
+        var instance = this.getFlowGroup(groupId);
+        if (instance == null || !getSceneScriptManager().removeExtraFlowSuite(instance, suite)) return 1;
+        instance.save();
+        return 0;
+    }
+
+    /** The group stays as it is until it unloads, and never loads again. */
+    public int SetGroupDead(int groupId) {
+        logger.debug("[LUA] Call SetGroupDead with {}", groupId);
+        int id = groupId == 0 ? this.currentGroup.get().id : groupId;
+        var instance = getSceneScriptManager().getGroupInstanceById(id);
+        if (instance == null) return 1;
+        instance.setEnded(true);
+        instance.save();
+        return 0;
+    }
+
+    public int ExecuteGroupLua(int groupId, String function, LuaTable params) {
+        logger.debug("[LUA] Call ExecuteGroupLua with {},{},{}", groupId, function, printTable(params));
+        var group = getSceneScriptManager().getGroupById(groupId);
+        if (group == null) return 1;
+        return getSceneScriptManager().executeGroupFunction(group, function, params);
+    }
+
+    public int GetGroupLogicStateValue(String name) {
+        return getSceneScriptManager().getVariables(this.currentGroup.get().id).getOrDefault(name, 0);
+    }
+
+    public int GetGadgetConfigId(LuaTable table) {
+        logger.debug("[LUA] Call GetGadgetConfigId with {}", printTable(table));
+        var entity = getSceneScriptManager().getScene().getEntityById(table.get("gadget_eid").toint());
+        return entity instanceof EntityBaseGadget ? entity.getConfigId() : 0;
+    }
+
+    public int GetMonsterConfigId(LuaTable table) {
+        logger.debug("[LUA] Call GetMonsterConfigId with {}", printTable(table));
+        var entity = getSceneScriptManager().getScene().getEntityById(table.get("monster_eid").toint());
+        return entity instanceof EntityMonster ? entity.getConfigId() : 0;
+    }
+
+    /** The config IDs of the living monsters of a group. */
+    public LuaTable GetGroupAliveMonsterList(int groupId) {
+        logger.debug("[LUA] Call GetGroupAliveMonsterList with {}", groupId);
+        var result = new LuaTable();
+        for (var entity : getSceneScriptManager().getScene().getEntities().values()) {
+            if (entity instanceof EntityMonster && entity.getGroupId() == groupId && entity.isAlive()) {
+                result.set(result.length() + 1, LuaValue.valueOf(entity.getConfigId()));
+            }
+        }
+        return result;
+    }
+
+    public boolean CheckIsInGroup(int groupId, int configId) {
+        logger.debug("[LUA] Call CheckIsInGroup with {},{}", groupId, configId);
+        int id = groupId == 0 ? this.currentGroup.get().id : groupId;
+        return getSceneScriptManager().getScene().getEntityByConfigId(configId, id) != null;
+    }
+
+    public boolean IsInRegion(int uid, int regionConfigId) {
+        logger.debug("[LUA] Call IsInRegion with {},{}", uid, regionConfigId);
+        var group = this.currentGroup.get();
+        var region = group.regions == null ? null : group.regions.get(regionConfigId);
+        return region != null
+                && getSceneScriptManager().getScene().getPlayers().stream()
+                        .anyMatch(p -> p.getUid() == uid && region.contains(p.getPosition()));
+    }
+
+    /** The game itself knows where it is deadly. The server has nothing to change here. */
+    public int ChangeDeathZone(int configId, LuaTable state) {
+        logger.debug("[LUA] Call ChangeDeathZone with {},{}", configId, printTable(state));
+        return 0;
+    }
+
+    // These only record statistics or write to the log.
+
+    public int MarkGroupLuaAction(LuaValue name, LuaValue transaction, LuaValue params) {
+        return 0;
+    }
+
+    public int PrintGroupWarning(LuaValue message) {
+        logger.debug("[LUA] PrintGroupWarning {}", message);
+        return 0;
+    }
+
+    public int TryRecordActivityPushTips(LuaValue id) {
         return 0;
     }
 
@@ -1044,7 +1189,7 @@ public class ScriptLib {
         if (getSceneScriptManager().getFinishedSuite(groupInstance) != 0) groupInstance.save();
     }
 
-    public int InitTimeAxis(String identifier, int[] delays, boolean shouldLoop) {
+    public int InitTimeAxis(String identifier, LuaTable delays, boolean shouldLoop) {
         if (this.getCurrentGroup().isEmpty()) {
             logger.debug("[LUA] Call InitTimeAxis without a group");
             return 0;
@@ -1053,12 +1198,17 @@ public class ScriptLib {
         var scriptManager = this.getSceneScriptManager();
         var group = this.getCurrentGroup().get();
 
-        if (delays.length == 0 || delays[0] < 0 || (shouldLoop && delays[0] == 0)) {
+        var points = new long[delays.length()];
+        for (int i = 0; i < points.length; i++) {
+            points[i] = Math.round(delays.get(i + 1).todouble() * 1000);
+        }
+        Arrays.sort(points);
+        if (points.length == 0 || points[0] < 0 || (shouldLoop && points[points.length - 1] == 0)) {
             return 1;
         }
 
         var timeAxis = new SceneTimeAxis(
-                scriptManager, group.id, identifier, delays[0] * 1_000L, shouldLoop);
+                scriptManager, group.id, identifier, points, shouldLoop);
         scriptManager.initTimeAxis(timeAxis);
         timeAxis.start();
 
