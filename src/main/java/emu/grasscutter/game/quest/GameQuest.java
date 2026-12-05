@@ -69,7 +69,11 @@ public class GameQuest {
         this.getTriggerData().keySet().forEach(name -> this.getTriggers().put(name, false));
         this.registerTriggerRegions();
 
-        this.getOwner().sendPacket(new PacketQuestListUpdateNotify(this));
+        // Before the login quest list is sent, this step goes out with it. Sending it twice made
+        // the client start its cutscene twice (the first cutscene of a new account).
+        if (this.getOwner().isQuestListSent()) {
+            this.getOwner().sendPacket(new PacketQuestListUpdateNotify(this));
+        }
         if (emu.grasscutter.data.excels.FetterData.isUnlockQuest(this.getSubQuestId(), false)) {
             this.getOwner().sendPacket(new PacketAvatarFetterDataNotify(this.getOwner().getAvatars()));
         }
@@ -290,7 +294,11 @@ public class GameQuest {
         }
         this.finishTime = Utils.getCurrentSeconds();
 
-        this.getOwner().sendPacket(new PacketQuestListUpdateNotify(this));
+        // Before the login quest list is sent, this step goes out with it. Sending it twice made
+        // the client start its cutscene twice (the first cutscene of a new account).
+        if (this.getOwner().isQuestListSent()) {
+            this.getOwner().sendPacket(new PacketQuestListUpdateNotify(this));
+        }
 
         if (this.getQuestData().isFinishParent()) {
             // This quest finishes the questline - the main quest will also save the quest to db, so we
@@ -357,7 +365,11 @@ public class GameQuest {
         this.state = QuestState.QUEST_STATE_FAILED;
         this.finishTime = Utils.getCurrentSeconds();
 
-        this.getOwner().sendPacket(new PacketQuestListUpdateNotify(this));
+        // Before the login quest list is sent, this step goes out with it. Sending it twice made
+        // the client start its cutscene twice (the first cutscene of a new account).
+        if (this.getOwner().isQuestListSent()) {
+            this.getOwner().sendPacket(new PacketQuestListUpdateNotify(this));
+        }
 
         // Some subQuests have conditions that subQuests fail (even from different MainQuests)
         this.triggerStateEvents();

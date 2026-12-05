@@ -223,6 +223,8 @@ public class Player implements PlayerHook, FieldFetch {
     @Transient @Getter @Setter private int enterSceneToken;
     @Transient @Getter @Setter private SceneLoadState sceneLoadState = SceneLoadState.NONE;
     @Transient private boolean hasSentLoginPackets;
+    /** Set once the login quest list went out: earlier quest updates are part of that list. */
+    @Getter @Setter @Transient private boolean questListSent;
     @Transient private long nextSendPlayerLocTime = 0;
     @Getter private transient final Int2ObjectMap<EnterHomeRequest> enterHomeRequests;
 
@@ -1823,6 +1825,7 @@ public class Player implements PlayerHook, FieldFetch {
         session.send(new PacketFinishedParentQuestNotify(this));
         session.send(new PacketBattlePassAllDataNotify(this));
         session.send(new PacketQuestListNotify(this));
+        this.questListSent = true;
         session.send(new PacketMetNpcIdListNotify(getMetNpcIds()));
         session.send(new PacketSeenMonsterNotify(getSeenMonsterIds()));
         session.send(new PacketQuestGlobalVarNotify(this));
