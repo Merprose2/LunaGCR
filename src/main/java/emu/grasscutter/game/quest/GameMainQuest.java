@@ -88,6 +88,7 @@ public class GameMainQuest {
     public void setOwner(Player player) {
         if (player.getUid() != this.getOwnerUid()) return;
         this.owner = player;
+        this.questManager = player.getQuestManager();
         // The database hands back a plain map.
         if (this.childQuests != null && !(this.childQuests instanceof ConcurrentHashMap)) {
             this.childQuests = new ConcurrentHashMap<>(this.childQuests);
