@@ -13,7 +13,10 @@ import lombok.Setter;
 
 @Command(
         label = "clear",
-        usage = {"(all|wp|art|mat) [lv<max level>] [r<max refinement>] [<max rarity>*]"},
+        usage = {
+            "(all|wp|art|mat) [lv<max level>] [r<max refinement>] [<max rarity>*]",
+            "item <itemId> [x<amount>]"
+        },
         permission = "player.clearinv",
         permissionTargeted = "player.clearinv.others")
 public final class ClearCommand implements CommandHandler {
@@ -57,6 +60,10 @@ public final class ClearCommand implements CommandHandler {
         }
 
         String playerString = targetPlayer.getNickname(); // Should probably be UID instead but whatever
+        if (args.get(0).equals("item")) {
+            clearItem(sender, targetPlayer, args);
+            return;
+        }
         switch (args.get(0)) {
             case "wp" -> {
                 playerInventory.removeItems(getWeapons(playerInventory, param).toList());
@@ -91,6 +98,33 @@ public final class ClearCommand implements CommandHandler {
                 CommandHandler.sendTranslatedMessage(sender, "commands.clear.everything", playerString);
             }
         }
+    }
+
+    /** /clear item <itemId> [x<amount>]: take a stackable item (fates, primogems' items, materials)
+     * away; without an amount all of it. Weapons and artifacts use wp/art. */
+    private void clearItem(Player sender, Player target, List<String> args) {
+        int itemId, amount = -1;
+        try {
+            itemId = Integer.parseInt(args.get(1));
+            if (args.size() > 2) amount = Integer.parseInt(args.get(2).replaceFirst("^x", ""));
+        } catch (IndexOutOfBoundsException | NumberFormatException e) {
+            sendUsageMessage(sender);
+            return;
+        }
+        Inventory inv = target.getInventory();
+        int have = inv.getItemCountById(itemId);
+        GameItem item = inv.getItemById(itemId);
+        if (have <= 0 || item == null) {
+            CommandHandler.sendMessage(sender, target.getNickname() + " has no item " + itemId + ".");
+            return;
+        }
+        int take = amount < 0 ? have : Math.min(amount, have);
+        if (take <= 0 || !inv.removeItem(item, take)) {
+            CommandHandler.sendMessage(sender, "Could not remove item " + itemId + ".");
+            return;
+        }
+        CommandHandler.sendMessage(sender, "Removed " + take + " of item " + itemId + " from "
+                + target.getNickname() + " (" + (have - take) + " left).");
     }
 
     private static class ClearItemParameters {
