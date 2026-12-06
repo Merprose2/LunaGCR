@@ -868,6 +868,40 @@ public class BlossomManager {
         }
     }
 
+    private record SpawnBlossom(int sceneId, SpawnDataEntry spawn) {}
+
+    private static volatile List<SpawnBlossom> spawnBlossomCache;
+    private static volatile int spawnBlossomCacheBlocks = -1;
+
+    /**
+     * The spawn data entries that are ley line outcrop gadgets, in the order the full spawn data
+     * lists them. The full data is large and was walked on every blossom change; the gadget id of
+     * an entry never changes, so only the entries that can ever be listed are kept.
+     */
+    private static List<SpawnBlossom> spawnBlossomCandidates() {
+        var lists = GameDepot.getSpawnLists();
+        var cached = spawnBlossomCache;
+        if (cached != null && spawnBlossomCacheBlocks == lists.size()) return cached;
+        var found = new ArrayList<SpawnBlossom>();
+        for (var block : lists.entrySet()) {
+            int sceneId = block.getKey().getSceneId();
+            for (var entry : block.getValue()) {
+                var group = entry.getGroup();
+                if (group == null) continue;
+                var spawns = group.getSpawns();
+                if (spawns == null) continue;
+                for (var spawn : spawns) {
+                    if (spawn != null && BlossomType.valueOf(spawn.getGadgetId()) != null) {
+                        found.add(new SpawnBlossom(sceneId, spawn));
+                    }
+                }
+            }
+        }
+        spawnBlossomCacheBlocks = lists.size();
+        spawnBlossomCache = found;
+        return found;
+    }
+
     /**
      * The ley line outcrops the client may show for the given cities (every city when the list is
      * empty). Two sources are combined:
@@ -889,36 +923,19 @@ public class BlossomManager {
         List<BlossomBriefInfoOuterClass.BlossomBriefInfo> blossoms = new ArrayList<>();
 
         // 1. The outcrops that come from the static spawn data.
-        GameDepot.getSpawnLists()
-                .forEach(
-                        (gridBlockId, spawnDataEntryList) -> {
-                            int sceneId = gridBlockId.getSceneId();
-                            spawnDataEntryList.stream()
-                                    .map(SpawnDataEntry::getGroup)
-                                    .map(SpawnGroupEntry::getSpawns)
-                                    .filter(Objects::nonNull)
-                                    .flatMap(List::stream)
-                                    .filter(Objects::nonNull)
-                                    /*
-                                     * Camps are listed by the camp pass below, which knows whether a
-                                     * camp is up today, where it stands and whether the host already
-                                     * harvested it. Listing them here as well would keep a marker
-                                     * alive after a relog, simply because an old spawn data entry
-                                     * still points at it.
-                                     */
-                                    .filter(this::shouldListSpawnDataBlossom)
-                                    .filter(spawn -> !blossomConsumed.contains(spawn))
-                                    .filter(spawn -> BlossomType.valueOf(spawn.getGadgetId()) != null)
-                                    .forEach(
-                                            spawn ->
-                                                    addBriefInfo(
-                                                            blossoms,
-                                                            sceneId,
-                                                            spawn,
-                                                            worldLevel,
-                                                            monsterLevel,
-                                                            cityIds));
-                        });
+        // The outcrop gadget check does not change while the server runs, so the spawn data is
+        // narrowed down to those entries once (same order, same duplicates as walking all of it).
+        for (var candidate : spawnBlossomCandidates()) {
+            int sceneId = candidate.sceneId();
+            var spawn = candidate.spawn();
+            // Camps are listed by the camp pass below, which knows whether a camp is up today, where
+            // it stands and whether the host already harvested it. Listing them here as well would
+            // keep a marker alive after a relog, simply because an old spawn data entry still points
+            // at it.
+            if (!this.shouldListSpawnDataBlossom(spawn)) continue;
+            if (blossomConsumed.contains(spawn)) continue;
+            addBriefInfo(blossoms, sceneId, spawn, worldLevel, monsterLevel, cityIds);
+        }
 
         // 2. The outcrops that only exist as a scene group gadget (every nation's own camps).
         for (var gadget : snapshotCreatedEntities()) {
