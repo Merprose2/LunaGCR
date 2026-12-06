@@ -312,6 +312,8 @@ public final class GameServer extends KcpServer implements Iterable<Player> {
         return DatabaseHelper.getAccountByName(username);
     }
 
+    private final TickGuard tickGuard = new TickGuard();
+
     public synchronized void onTick() {
         var tickStart = Instant.now();
 
@@ -323,21 +325,31 @@ public final class GameServer extends KcpServer implements Iterable<Player> {
         synchronized (this.worlds) {
             tickingWorlds = new ArrayList<>(this.worlds);
         }
-        for (var world : tickingWorlds) {
-            if (world.onTick()) {
-                this.worlds.remove(world);
-            }
-        }
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit d99a4411
+        // Each world, player and the scheduler is isolated: an exception costs that one only.
+        this.tickGuard.runEach(
+                tickingWorlds,
+                world -> "World of uid " + (world.getHost() == null ? 0 : world.getHost().getUid()),
+                world -> {
+                    if (!this.worlds.contains(world)) return;
+                    if (world.onTick()) {
+                        this.worlds.remove(world);
+                    }
+                });
 
         // Tick players.
-        this.players.values().forEach(Player::onTick);
+        this.tickGuard.runEach(
+                new ArrayList<>(this.players.values()),
+                player -> "Player " + player.getUid(),
+                Player::onTick);
 
         // Tick scheduler.
-        this.getScheduler().runTasks();
+        this.tickGuard.run("Scheduler", () -> this.getScheduler().runTasks());
 
         // Call server tick event.
-        ServerTickEvent event = new ServerTickEvent(tickStart, Instant.now());
-        event.call();
+        this.tickGuard.run(
+                "ServerTickEvent",
+                () -> new ServerTickEvent(tickStart, Instant.now()).call());
     }
 
     public void registerWorld(World world) {
