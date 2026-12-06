@@ -37,9 +37,12 @@ public class BannedIp {
         return endTime == 0 || endTime > now;
     }
 
-    /** The login refusal carries a signed int end time; MAX_VALUE represents no expiry. */
+    /** End time shown on the ban screen for a ban without one: the account ban default. */
+    public static final int NO_EXPIRY_DISPLAY_TIME = 2051190000;
+
+    /** The login refusal carries a signed int end time. */
     public int accountBanEndTime() {
-        return endTime == 0 ? Integer.MAX_VALUE : endTime;
+        return endTime == 0 ? NO_EXPIRY_DISPLAY_TIME : endTime;
     }
 
     public int getEndTime() {

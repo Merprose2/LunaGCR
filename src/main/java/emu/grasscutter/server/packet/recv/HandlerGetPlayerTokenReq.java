@@ -105,6 +105,10 @@ public class HandlerGetPlayerTokenReq extends PacketHandler {
                                 // before any player is loaded or created for it.
                                 var ipBan = DatabaseHelper.getActiveBannedIp(clientIp);
                                 if (ipBan != null) {
+                                    // The ban screen names the account's UID, as the account ban does.
+                                    var known =
+                                            DatabaseHelper.getPlayerByAccount(
+                                                    loginAccount, event.getPlayerClass());
                                     Grasscutter.getLogger()
                                             .warn(
                                                     "Login refused: IP {} is banned ({}).",
@@ -113,6 +117,7 @@ public class HandlerGetPlayerTokenReq extends PacketHandler {
                                     GameSessionManager.getLogicThread()
                                             .execute(
                                                     () -> {
+                                                        if (known != null) session.setPlayer(known);
                                                         session.setState(SessionState.ACCOUNT_BANNED);
                                                         session.send(
                                                                 new PacketGetPlayerTokenRsp(

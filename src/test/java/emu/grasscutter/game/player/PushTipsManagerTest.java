@@ -55,6 +55,11 @@ final class PushTipsManagerTest {
         }
 
         @Override
+        public boolean isCodexId(int codexId) {
+            return codexIds.containsValue(codexId);
+        }
+
+        @Override
         public int codexId(int tipId) {
             return codexIds.getOrDefault(tipId, 0);
         }
@@ -299,6 +304,9 @@ final class PushTipsManagerTest {
         assertFalse(manager.isCodexViewed(60100010));
         manager.setCodexViewed(60100010);
         assertTrue(manager.isCodexViewed(60100010));
+        // An id that is not a tutorial entry is ignored.
+        manager.setCodexViewed(42);
+        assertFalse(manager.isCodexViewed(42));
     }
 
     @Test

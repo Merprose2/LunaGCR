@@ -71,6 +71,9 @@ public final class PushTipsManager {
 
         /** Id of the tip in the codex list, or 0 when it has no codex entry. */
         int codexId(int tipId);
+
+        /** Whether this is the id of a tip entry in the codex list. */
+        boolean isCodexId(int codexId);
     }
 
     /** Hands out the items of a reward id. Returns false if nothing was delivered. */
@@ -327,6 +330,7 @@ public final class PushTipsManager {
 
     /** SetCodexPushtipsReadReq: the player opened a codex entry. */
     public void setCodexViewed(int codexId) {
+        if (!this.catalog.isCodexId(codexId)) return;
         boolean added;
         synchronized (this.codex()) {
             added = this.codex().getViewedPushTipsCodex().add(codexId);
@@ -406,6 +410,14 @@ public final class PushTipsManager {
                 @Override
                 public GlobalWatcherConfigData watcher(int watcherId) {
                     return GameData.getGlobalWatcherConfigDataMap().get(watcherId);
+                }
+
+                @Override
+                public boolean isCodexId(int codexId) {
+                    for (var entry : GameData.getPushTipsCodexExcelConfigDataMap().values()) {
+                        if (entry.getCodexId() == codexId) return true;
+                    }
+                    return false;
                 }
 
                 @Override

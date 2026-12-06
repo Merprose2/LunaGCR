@@ -16,7 +16,9 @@ public class HandlerSetCodexPushtipsReadReq extends PacketHandler {
         int typeId = PushTipsWire.readVarint(payload, PushTipsWire.CODEX_READ_REQ_TYPE_ID);
         Grasscutter.getLogger()
                 .debug("[PushTips] SetCodexPushtipsReadReq codex={} type={}", codexId, typeId);
-        if (typeId == PushTipsManager.CODEX_TYPE_PUSHTIPS) {
+        // The 7.0 client leaves the type unset (0) when it closes a tutorial; the codex id, which
+        // setCodexViewed checks against the tutorial entries, says what was opened.
+        if (typeId == PushTipsManager.CODEX_TYPE_PUSHTIPS || typeId == 0) {
             PushTipsManager.of(session.getPlayer()).setCodexViewed(codexId);
         }
         session.send(new PacketSetCodexPushtipsReadRsp(0, typeId, codexId));

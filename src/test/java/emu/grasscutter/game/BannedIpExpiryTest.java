@@ -12,9 +12,9 @@ public final class BannedIpExpiryTest {
         var indefinite = new BannedIp("127.0.0.1", "test");
         assertEquals(0, legacy.getEndTime());
         assertTrue(legacy.isActiveAt(Long.MAX_VALUE));
-        assertEquals(Integer.MAX_VALUE, legacy.accountBanEndTime());
+        assertEquals(BannedIp.NO_EXPIRY_DISPLAY_TIME, legacy.accountBanEndTime());
         assertTrue(indefinite.isActiveAt(Long.MAX_VALUE));
-        assertEquals(Integer.MAX_VALUE, indefinite.accountBanEndTime());
+        assertEquals(BannedIp.NO_EXPIRY_DISPLAY_TIME, indefinite.accountBanEndTime());
     }
 
     @Test
