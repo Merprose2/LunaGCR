@@ -476,6 +476,14 @@ public class EntityMonster extends GameEntity {
                     this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * (1 + additionalScaleFactor));
         }
 
+        // Server-wide enemy HP multiplier (config: gameOptions.enemyMaxHpMultiplier)
+        float hpMultiplier = emu.grasscutter.config.Configuration.GAME_OPTIONS.enemyMaxHpMultiplier;
+        if (hpMultiplier > 0f && hpMultiplier != 1f) {
+            this.setFightProperty(
+                    FightProperty.FIGHT_PROP_MAX_HP,
+                    this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * hpMultiplier);
+        }
+
         // Set current hp
         this.setFightProperty(
                 FightProperty.FIGHT_PROP_CUR_HP,

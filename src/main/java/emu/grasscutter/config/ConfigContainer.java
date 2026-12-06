@@ -300,6 +300,9 @@ public class ConfigContainer {
         public AvatarLimits avatarLimits = new AvatarLimits();
         public int sceneEntityLimit = 1000; // Unenforced. TODO: Implement.
 
+        /** Every monster's max HP is multiplied by this (1.0 = as in the game data). */
+        public float enemyMaxHpMultiplier = 1.0f;
+
         public boolean watchGachaConfig = false;
         public boolean enableShopItems = false;
         public boolean staminaUsage = true;

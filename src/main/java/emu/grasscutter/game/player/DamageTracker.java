@@ -190,8 +190,8 @@ public final class DamageTracker {
                     && now - this.lastLive >= LIVE_INTERVAL) {
                 this.lastLive = now;
                 this.lastLiveTotal = this.total;
-                message =
-                        "Damage: %s | DPS: %s".formatted(number(this.total), number(this.total / this.seconds()));
+                double dps = this.total / this.seconds();
+                message = "Damage: %s | DPS: %s | Grade: %s".formatted(number(this.total), number(dps), grade(dps));
             }
         }
         if (message != null) CommandHandler.sendMessage(this.player, message);
@@ -203,9 +203,10 @@ public final class DamageTracker {
 
     public synchronized List<String> report() {
         var lines = new ArrayList<String>();
+        double dps = this.total / this.seconds();
         lines.add(
-                "Total: %s | Time: %.0fs | DPS: %s"
-                        .formatted(number(this.total), this.seconds(), number(this.total / this.seconds())));
+                "Total: %s | Time: %.0fs | DPS: %s | Grade: %s"
+                        .formatted(number(this.total), this.seconds(), number(dps), grade(dps)));
         lines.add(
                 "Best second: %s | Best hit: %s | Average hit: %s | Hits: %d"
                         .formatted(
@@ -236,6 +237,15 @@ public final class DamageTracker {
                 .limit(5)
                 .map(e -> "%s %.0f%%".formatted(this.text(e.getKey()), 100 * e.getValue() / this.total))
                 .collect(Collectors.joining(", "));
+    }
+
+    /** S at 20K DPS or more, then A 10K, B 5K, C 2K, otherwise D. */
+    static String grade(double dps) {
+        if (dps >= 20_000) return "S";
+        if (dps >= 10_000) return "A";
+        if (dps >= 5_000) return "B";
+        if (dps >= 2_000) return "C";
+        return "D";
     }
 
     private static String number(double value) {
