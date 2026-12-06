@@ -178,7 +178,7 @@ public class EntityMonster extends GameEntity {
         if (affixes != null) {
             for (var affixId : affixes) {
                 var affix = GameData.getMonsterAffixDataMap().get(affixId.intValue());
-                if (!affix.isPreAdd()) continue;
+                if (affix == null || !affix.isPreAdd()) continue; // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 7d531101
 
                 // Add the ability
                 for (var name : affix.getAbilityName()) {
@@ -211,7 +211,7 @@ public class EntityMonster extends GameEntity {
         if (affixes != null) {
             for (var affixId : affixes) {
                 var affix = GameData.getMonsterAffixDataMap().get(affixId.intValue());
-                if (affix.isPreAdd()) continue;
+                if (affix == null || affix.isPreAdd()) continue; // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 7d531101
 
                 // Add the ability
                 for (var name : affix.getAbilityName()) {

@@ -41,8 +41,12 @@ public class PacketVehicleInteractRsp extends BasePacket {
                                     ((EntityVehicle) vehicle).getGadgetId());
 
                     // For phlogiston
-                    var jsonName = GameData.getGadgetDataMap().get(((EntityVehicle) vehicle).getGadgetId())
-                            .getJsonName().toLowerCase(Locale.ROOT);
+                    // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit eb393932
+                    var gadgetData = GameData.getGadgetDataMap().get(((EntityVehicle) vehicle).getGadgetId());
+                    var jsonName =
+                            gadgetData == null || gadgetData.getJsonName() == null
+                                    ? ""
+                                    : gadgetData.getJsonName().toLowerCase(Locale.ROOT);
                     var vehicleType = jsonName.contains("skiff") ? 2 : jsonName.contains("sorush") ? 3 :
                             jsonName.contains("natsaurus") ? 4 : 1;
                     proto.setGadgetId(((EntityVehicle) vehicle).getGadgetId());

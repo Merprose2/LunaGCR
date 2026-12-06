@@ -785,9 +785,14 @@ public class Avatar {
         this.fightProperties.putAll(this.fightPropOverrides);
 
         // Set current hp
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 4e28b67f
+        // Clamped to the freshly computed max: a max-HP-ratio modifier can leave CUR_HP above MAX_HP
+        // once it expires, and an unclamped ratio above 1 would be carried through every recalc.
         this.setFightProperty(
                 FightProperty.FIGHT_PROP_CUR_HP,
-                this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * hpPercent);
+                Math.min(
+                        this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP) * hpPercent,
+                        this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP)));
 
         // Set HP Debts
         this.setFightProperty(
@@ -1455,7 +1460,13 @@ public class Avatar {
 
     @PrePersist
     private void prePersist() {
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 4e28b67f
+        // Never persist an above-max HP (e.g. healed to full under a max-HP-ratio modifier).
         this.currentHp = this.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP);
+        float maxHp = this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP);
+        if (maxHp > 0f && this.currentHp > maxHp) {
+            this.currentHp = maxHp;
+        }
     }
 
     @AllArgsConstructor

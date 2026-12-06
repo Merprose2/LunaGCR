@@ -1756,6 +1756,13 @@ public class Player implements PlayerHook, FieldFetch {
     }
 
     public void onLogin() {
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 290b6c05
+        // Scrub trial avatars that were saved into a team.
+        try {
+            if (this.getTeamManager().removeUnownedAvatarsFromTeams()) this.save();
+        } catch (RuntimeException e) {
+            Grasscutter.getLogger().warn("Could not scrub unowned avatars from teams", e);
+        }
 
         if (this.getSceneTags() == null || this.getSceneTags().isEmpty()) {
 			this.sceneTags = new HashMap<>();

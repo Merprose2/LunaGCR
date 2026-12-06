@@ -24,6 +24,12 @@ public class ActivityData extends GameResource {
 
     @Override
     public void onLoad() {
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 5bf70f9b
+        // An activity with no watchers is ordinary; throwing would lose every activity in the file.
+        if (this.watcherId == null) {
+            this.watcherDataList = List.of();
+            return;
+        }
         this.watcherDataList =
                 watcherId.stream()
                         .map(item -> GameData.getActivityWatcherDataMap().get(item.intValue()))

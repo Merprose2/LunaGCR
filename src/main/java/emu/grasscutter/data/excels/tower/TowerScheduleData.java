@@ -19,8 +19,17 @@ public class TowerScheduleData extends GameResource {
     @Override
     public void onLoad() {
         super.onLoad();
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 5bf70f9b
+        // A schedule without a floor list is dropped; throwing here would lose the whole file.
+        if (this.schedules == null) {
+            this.schedules = List.of();
+            return;
+        }
         this.schedules =
-                this.schedules.stream().filter(item -> item.getFloorList().size() > 0).toList();
+                this.schedules.stream()
+                        .filter(item -> item != null && item.getFloorList() != null)
+                        .filter(item -> !item.getFloorList().isEmpty())
+                        .toList();
     }
 
     public int getScheduleId() {

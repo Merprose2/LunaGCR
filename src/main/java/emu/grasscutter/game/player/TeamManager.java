@@ -203,6 +203,26 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
     }
 
     /**
+     * Drops avatar ids the player does not own from every saved team. A trial avatar left in a saved
+     * team (e.g. logging out inside a trial dungeon) has no owned avatar to build an entity from.
+     * Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 290b6c05
+     *
+     * @return whether anything was removed.
+     */
+    public boolean removeUnownedAvatarsFromTeams() {
+        var avatars = this.getPlayer().getAvatars();
+        boolean changed = false;
+        for (TeamInfo team : this.getTeams().values()) {
+            changed |= team.getAvatars().removeIf(id -> avatars.getAvatarById(id) == null);
+            if (team.getAvatars().isEmpty() && team == this.getTeams().get(this.currentTeamIndex)) {
+                var main = avatars.getAvatarById(this.getPlayer().getMainCharacterId());
+                if (main != null) team.getAvatars().add(main.getAvatarId());
+            }
+        }
+        return changed;
+    }
+
+    /**
      * Quest lock: the party becomes the main character alone until unlocked. The saved teams are
      * untouched, so unlocking (or a relog, which re-runs the quest step) restores them.
      */
@@ -264,9 +284,19 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
         if (this.getActiveTeam().isEmpty()) {
 
             this.currentCharacterIndex = 0;
-            Avatar mainCharacter = new Avatar(this.player.getMainCharacterId());
-            this.avatars.add(mainCharacter.getAsEntity());
-            return mainCharacter.getAsEntity();
+            // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 44647a51
+            // An empty team gets the player's own main character; a fresh unowned Avatar has no
+            // entity, which used to leave a null in the team.
+            var mainCharacter = this.player.getAvatars().getAvatarById(this.player.getMainCharacterId());
+            var scene = this.player.getScene();
+            if (mainCharacter == null || scene == null) return null;
+            var entity =
+                    EntityCreationEvent.call(
+                            EntityAvatar.class,
+                            new Class<?>[] {Scene.class, Avatar.class},
+                            new Object[] {scene, mainCharacter});
+            if (entity != null) this.avatars.add(entity);
+            return entity;
         }
 
         if (this.currentCharacterIndex >= this.getActiveTeam().size()) {

@@ -777,6 +777,7 @@ public class SceneScriptManager {
     public SceneGroup getGroupById(int groupId) {
         for (var block : getBlocks().values()) {
             this.getScene().loadBlock(block);
+            if (block.groups == null) continue; // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit fb99070a
 
             var group = block.groups.get(groupId);
             if (group == null) {
@@ -796,6 +797,7 @@ public class SceneScriptManager {
     public SceneGroup findGroup(int groupId) {
         for (var block : getBlocks().values()) {
             this.getScene().loadBlock(block);
+            if (block.groups == null) continue; // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit fb99070a
             var group = block.groups.get(groupId);
             if (group == null) continue;
             if (group.init_config == null) group.load(this.getScene().getId());

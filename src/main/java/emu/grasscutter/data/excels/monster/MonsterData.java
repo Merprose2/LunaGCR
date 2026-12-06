@@ -74,6 +74,10 @@ public class MonsterData extends GameResource {
 
     @Override
     public void onLoad() {
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 7d531101
+        // Rows without "affix" leave it null, which protobuf rejects when the monster spawns.
+        if (this.affix == null) this.affix = List.of();
+
         for (int id : this.equips) {
             if (id == 0) {
                 continue;
@@ -84,7 +88,8 @@ public class MonsterData extends GameResource {
                 continue;
             }
 
-            if (gadget.getItemJsonName().equals("Default_MonsterWeapon")) {
+            // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit eb393932
+            if ("Default_MonsterWeapon".equals(gadget.getItemJsonName())) {
                 this.weaponId = id;
             }
         }

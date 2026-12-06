@@ -2138,6 +2138,7 @@ public class Scene {
                                 g -> {
                                     for (var b : scriptManager.getBlocks().values()) {
                                         loadBlock(b);
+                                        if (b.groups == null) continue; // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit fb99070a
                                         SceneGroup group = b.groups.getOrDefault(g, null);
                                         if (group != null) {
                                             var replacementVersion = replacedVersions.get(group.id);
@@ -2373,7 +2374,9 @@ public class Scene {
                     new PacketSceneEntityDisappearNotify(toRemove, VisionType.VisionType_VISION_REMOVE));
         }
 
-        var group = block.groups.get(group_id);
+        // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit fb99070a
+        var group = block.groups == null ? null : block.groups.get(group_id);
+        if (group == null) return;
         if (group.triggers != null) {
             group.triggers.values().forEach(getScriptManager()::deregisterTrigger);
         }

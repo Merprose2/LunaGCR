@@ -1,5 +1,6 @@
 package emu.grasscutter.server.packet.send;
 
+import emu.grasscutter.Grasscutter;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.net.packet.*;
 import emu.grasscutter.net.proto.AbilitySyncStateInfoOuterClass.AbilitySyncStateInfo;
@@ -14,27 +15,39 @@ public class PacketSceneTeamUpdateNotify extends BasePacket {
 
         for (var p : player.getWorld().getPlayers()) {
             for (var entityAvatar : p.getTeamManager().getActiveTeam(true)) {
-                var avatarProto =
-                        SceneTeamAvatar.newBuilder()
-                                .setPlayerUid(p.getUid())
-                                .setAvatarGuid(entityAvatar.getAvatar().getGuid())
-                                .setSceneId(p.getSceneId())
-                                .setEntityId(entityAvatar.getId())
-                                .setSceneEntityInfo(entityAvatar.toProto())
-                                .setWeaponGuid(entityAvatar.getAvatar().getWeaponNotNull().getGuid())
-                                .setWeaponEntityId(entityAvatar.getWeaponEntityId())
-                                .setIsPlayerCurAvatar(p.getTeamManager().getCurrentAvatarEntity() == entityAvatar)
-                                .setIsOnScene(p.getTeamManager().getCurrentAvatarEntity() == entityAvatar)
-                                .setAvatarAbilityInfo(AbilitySyncStateInfo.newBuilder())
-                                .setWeaponAbilityInfo(AbilitySyncStateInfo.newBuilder())
-                                .setAbilityControlBlock(entityAvatar.getAbilityControlBlock());
+                // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 8fef6ac7
+                // Build each avatar on its own so one with incomplete data cannot abort the loop and
+                // leave the whole team without ability control blocks.
+                try {
+                    var avatarProto =
+                            SceneTeamAvatar.newBuilder()
+                                    .setPlayerUid(p.getUid())
+                                    .setAvatarGuid(entityAvatar.getAvatar().getGuid())
+                                    .setSceneId(p.getSceneId())
+                                    .setEntityId(entityAvatar.getId())
+                                    .setSceneEntityInfo(entityAvatar.toProto())
+                                    .setWeaponGuid(entityAvatar.getAvatar().getWeaponNotNull().getGuid())
+                                    .setWeaponEntityId(entityAvatar.getWeaponEntityId())
+                                    .setIsPlayerCurAvatar(p.getTeamManager().getCurrentAvatarEntity() == entityAvatar)
+                                    .setIsOnScene(p.getTeamManager().getCurrentAvatarEntity() == entityAvatar)
+                                    .setAvatarAbilityInfo(AbilitySyncStateInfo.newBuilder())
+                                    .setWeaponAbilityInfo(AbilitySyncStateInfo.newBuilder())
+                                    .setAbilityControlBlock(entityAvatar.getAbilityControlBlock());
 
-                if (player.getWorld().isMultiplayer()) {
-                    avatarProto.setAvatarInfo(entityAvatar.getAvatar().toProto());
-                    avatarProto.setSceneAvatarInfo(entityAvatar.getSceneAvatarInfo()); // why mihoyo...
+                    if (player.getWorld().isMultiplayer()) {
+                        avatarProto.setAvatarInfo(entityAvatar.getAvatar().toProto());
+                        avatarProto.setSceneAvatarInfo(entityAvatar.getSceneAvatarInfo()); // why mihoyo...
+                    }
+
+                    proto.addSceneTeamAvatarList(avatarProto);
+                } catch (Throwable e) {
+                    Grasscutter.getLogger()
+                            .warn(
+                                    "Skipping avatar {} in SceneTeamUpdate for uid {}: incomplete data.",
+                                    entityAvatar.getAvatar().getAvatarId(),
+                                    p.getUid(),
+                                    e);
                 }
-
-                proto.addSceneTeamAvatarList(avatarProto);
             }
         }
 

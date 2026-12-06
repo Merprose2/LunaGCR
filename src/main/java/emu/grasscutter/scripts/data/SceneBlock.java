@@ -6,6 +6,7 @@ import emu.grasscutter.Grasscutter;
 import emu.grasscutter.game.world.Position;
 import emu.grasscutter.scripts.*;
 import emu.grasscutter.server.event.game.SceneBlockLoadedEvent;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import javax.script.*;
@@ -52,6 +53,12 @@ public class SceneBlock {
                         "Scene/" + sceneId + "/scene" + sceneId + "_block" + this.id + ".lua");
 
         if (cs == null) {
+            // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit fb99070a
+            // The block keeps an empty (mutable) group map so the scene tick never meets null groups.
+            // loaded is already true, so this is not retried.
+            this.groups = new HashMap<>();
+            Grasscutter.getLogger()
+                    .warn("Block {} in scene {} has no script, so it will spawn nothing.", this.id, sceneId);
             return null;
         }
 
@@ -71,7 +78,10 @@ public class SceneBlock {
 
             this.sceneGroupIndex =
                     SceneIndexManager.buildIndex(3, this.groups.values(), g -> g.pos.toPoint());
-        } catch (ScriptException exception) {
+        } catch (ScriptException | RuntimeException exception) {
+            // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit fb99070a
+            // A half-built map is dropped: the block spawns nothing instead of breaking the tick.
+            this.groups = new HashMap<>();
             Grasscutter.getLogger()
                     .error(
                             "An error occurred while loading block " + this.id + " in scene " + sceneId,
