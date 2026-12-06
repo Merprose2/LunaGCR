@@ -7,6 +7,7 @@ import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.binout.ScenePointEntry;
 import emu.grasscutter.data.excels.OpenStateData;
+import emu.grasscutter.data.excels.TransPointRewardData;
 import emu.grasscutter.data.excels.OpenStateData.OpenStateCondType;
 import emu.grasscutter.database.DatabaseHelper;
 import emu.grasscutter.game.entity.EntityGadget;
@@ -421,9 +422,14 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
             isStatue = true;
         }
 
-        // Give primogems  and Adventure EXP for unlocking.
-        this.player.getInventory().addItem(201, 5, ActionReason.UnlockPointReward);
-        this.player.getInventory().addItem(102, isStatue ? 50 : 10, ActionReason.UnlockPointReward);
+        // First-unlock reward comes from TransPointRewardConfigData; points without a row give nothing.
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commits 08264f5c, 412ce960
+        var rewardItems =
+                TransPointRewardData.rewardItems(
+                        GameData.getTransPointRewardDataMap(), GameData.getRewardDataMap(), sceneId, pointId);
+        if (!rewardItems.isEmpty()) {
+            this.player.getInventory().addItemParamDatas(rewardItems, ActionReason.UnlockPointReward);
+        }
 
         // this.player.sendPacket(new
         // PacketPlayerPropChangeReasonNotify(this.player.getProperty(PlayerProperty.PROP_PLAYER_EXP),

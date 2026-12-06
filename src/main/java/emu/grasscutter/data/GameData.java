@@ -543,6 +543,11 @@ public final class GameData {
     @Getter
     private static final Int2ObjectMap<RewardData> rewardDataMap = new Int2ObjectOpenHashMap<>();
 
+    // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 08264f5c
+    @Getter
+    private static final Int2ObjectMap<TransPointRewardData> transPointRewardDataMap =
+            new Int2ObjectOpenHashMap<>();
+
     @Getter
     private static final Int2ObjectMap<RewardPreviewData> rewardPreviewDataMap =
             new Int2ObjectOpenHashMap<>();
