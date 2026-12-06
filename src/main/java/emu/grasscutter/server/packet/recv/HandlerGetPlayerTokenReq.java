@@ -94,11 +94,35 @@ public class HandlerGetPlayerTokenReq extends PacketHandler {
         // only hop back to the logic thread once the character exists. Session state and packet
         // writes stay single-threaded.
         final var loginAccount = account;
+        final var clientIp = session.getAddress().getAddress().getHostAddress();
         DatabaseHelper.getEventExecutor()
                 .submit(
                         () -> {
                             Player loaded;
                             try {
+                                // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit b93fb530
+                                // A banned address is refused the same way a banned account is,
+                                // before any player is loaded or created for it.
+                                var ipBan = DatabaseHelper.getActiveBannedIp(clientIp);
+                                if (ipBan != null) {
+                                    Grasscutter.getLogger()
+                                            .warn(
+                                                    "Login refused: IP {} is banned ({}).",
+                                                    clientIp,
+                                                    ipBan.getReason());
+                                    GameSessionManager.getLogicThread()
+                                            .execute(
+                                                    () -> {
+                                                        session.setState(SessionState.ACCOUNT_BANNED);
+                                                        session.send(
+                                                                new PacketGetPlayerTokenRsp(
+                                                                        session,
+                                                                        21,
+                                                                        "FORBID_CHEATING_PLUGINS",
+                                                                        ipBan.accountBanEndTime()));
+                                                    });
+                                    return;
+                                }
                                 loaded =
                                         DatabaseHelper.getPlayerByAccount(
                                                 loginAccount, event.getPlayerClass());

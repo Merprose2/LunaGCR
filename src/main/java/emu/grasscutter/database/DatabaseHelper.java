@@ -268,6 +268,33 @@ public final class DatabaseHelper {
         return account;
     }
 
+    // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit b93fb530
+    /** Saved at once, so a ban applies to the very next login. */
+    public static void saveBannedIp(emu.grasscutter.game.BannedIp bannedIp) {
+        DatabaseManager.getAccountDatastore().save(bannedIp);
+    }
+
+    public static emu.grasscutter.game.BannedIp getBannedIp(String ip) {
+        if (ip == null) return null;
+        return DatabaseManager.getAccountDatastore()
+                .find(emu.grasscutter.game.BannedIp.class)
+                .filter(Filters.eq("_id", ip))
+                .first();
+    }
+
+    /** The ban on this address if it is in force now, else null. */
+    public static emu.grasscutter.game.BannedIp getActiveBannedIp(String ip) {
+        var ban = getBannedIp(ip);
+        return ban != null && ban.isActiveAt(System.currentTimeMillis() / 1000) ? ban : null;
+    }
+
+    public static boolean removeBannedIp(String ip) {
+        var banned = getBannedIp(ip);
+        if (banned == null) return false;
+        DatabaseManager.getAccountDatastore().delete(banned);
+        return true;
+    }
+
     public static void saveAccount(Account account) {
         DatabaseHelper.saveAccountAsync(account);
     }
