@@ -9,7 +9,16 @@ import java.util.*;
 
 public class Grid {
     public transient RTree<Map.Entry<GridPosition, Set<Integer>>, Geometry> gridOptimized = null;
-    private transient Set<Integer> nearbyGroups = new HashSet<>(100);
+    /**
+     * Answers already worked out, by grid cell and range. A player stands in the same cell for many
+     * ticks, and the grid never changes after it is loaded, so the tree is queried once per cell.
+     */
+    private transient java.util.concurrent.ConcurrentHashMap<NearbyKey, Set<Integer>> nearbyCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private record NearbyKey(int x, int z, int width, int range) {}
+
+    private static final int NEARBY_CACHE_LIMIT = 20000;
 
     public Map<GridPosition, Set<Integer>> grid = new LinkedHashMap<>();
 
@@ -39,22 +48,18 @@ public class Grid {
 
         GridPosition pos = new GridPosition(position, width);
 
-        this.nearbyGroups.clear();
-        // construct a nearby position list, add 1 more because a player can be in an edge case, this
-        // should not affect much the loading
-        // var nearbyGroups = new HashSet<Integer>();
-        // for (int x = 0; x < vision_range_grid + 1; x++) {
-        //     for (int z = 0; z < vision_range_grid + 1; z++) {
-        //         nearbyGroups.addAll(gridMap.getOrDefault(pos.addClone(x, z), new HashSet<>()));
-        //         nearbyGroups.addAll(gridMap.getOrDefault(pos.addClone(-x, z), new HashSet<>()));
-        //         nearbyGroups.addAll(gridMap.getOrDefault(pos.addClone(x, -z), new HashSet<>()));
-        //         nearbyGroups.addAll(gridMap.getOrDefault(pos.addClone(-x, -z), new HashSet<>()));
-        //     }
-        // }
+        var key = new NearbyKey(pos.getX(), pos.getZ(), width, vision_range_grid);
+        var cached = this.nearbyCache.get(key);
+        if (cached != null) return cached;
 
-        // Construct a list of nearby groups.
+        // Construct a list of nearby groups, adding 1 more cell because a player can be in an edge
+        // case; this does not affect loading much.
+        var nearby = new HashSet<Integer>(100);
         SceneIndexManager.queryNeighbors(gridOptimized, pos.toDoubleArray(), vision_range_grid + 1)
-                .forEach(e -> nearbyGroups.addAll(e.getValue()));
-        return this.nearbyGroups;
+                .forEach(e -> nearby.addAll(e.getValue()));
+        var result = Collections.unmodifiableSet(nearby);
+        if (this.nearbyCache.size() >= NEARBY_CACHE_LIMIT) this.nearbyCache.clear();
+        this.nearbyCache.put(key, result);
+        return result;
     }
 }
