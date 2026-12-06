@@ -78,6 +78,12 @@ public class SotSManager extends BasePlayerManager {
     }
 
     public void handleEnterTransPointRegionNotify() {
+        handleEnterTransPointRegionNotify(0, 0);
+    }
+
+    // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit f03c07e9: the notify now carries the
+    // scene/point ids, so the refill is limited to unlocked waypoints/statues inside Natlan.
+    public void handleEnterTransPointRegionNotify(int sceneId, int pointId) {
         logger.trace("Player entered statue region");
         autoRevive();
         if (autoRecoverTimer == null) {
@@ -85,11 +91,47 @@ public class SotSManager extends BasePlayerManager {
             autoRecoverTimer.schedule(new AutoRecoverTimerTick(), 2500, 15000);
         }
 
-        // Refill phlogiston when the player is near an in-Natlan trans point (waypoint or statue).
-        if (player.getTeamManager().isInNatlan()) {
-            player.setPhlogistonValue(100);
-            player.sendPacket(new PacketServerGlobalValueChangeNotify(
-                    player.getTeamManager().getEntity(), "SGV_PlayerTeam_Phlogiston", 100f));
+        if (sceneId > 0 && pointId > 0) {
+            replenishNatlanPhlogistonAtPoint(player, sceneId, pointId);
+        } else if (player.getTeamManager().isInNatlan()) {
+            // Ids missing from the packet: keep the old area-based refill.
+            refillPhlogiston(player);
+        }
+    }
+
+    /**
+     * Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit f03c07e9.
+     * Refills the team phlogiston gauge when the player approaches or teleports to an unlocked
+     * Teleport Waypoint or Statue of The Seven in Natlan.
+     */
+    public static boolean replenishNatlanPhlogistonAtPoint(Player player, int sceneId, int pointId) {
+        if (player == null || sceneId <= 0 || pointId <= 0) return false;
+        var entry = GameData.getScenePointEntryById(sceneId, pointId);
+        var point = entry == null ? null : entry.getPointData();
+        if (point == null) return false;
+        var area = GameData.getWorldAreaParentDataMap().get(point.getAreaId());
+        boolean inNatlan = area != null && area.getElementType() == ElementType.Fire;
+        boolean unlocked = player.getUnlockedScenePoints(sceneId).contains(pointId);
+        boolean forceLocked = player.isScenePointForceLocked(sceneId, pointId);
+        if (!shouldReplenishPhlogiston(inNatlan, unlocked, forceLocked, point.getType())) return false;
+        Grasscutter.getLogger()
+                .debug("Natlan phlogiston refilled at scene {} point {} for {}", sceneId, pointId, player.getUid());
+        refillPhlogiston(player);
+        return true;
+    }
+
+    /** Pure rule, see PhlogistonReplenishTest. */
+    static boolean shouldReplenishPhlogiston(
+            boolean pointInNatlan, boolean unlocked, boolean forceLocked, String pointType) {
+        return pointInNatlan && unlocked && !forceLocked && "TransPointNormal".equals(pointType);
+    }
+
+    private static void refillPhlogiston(Player player) {
+        player.setPhlogistonValue(100);
+        var team = player.getTeamManager().getEntity();
+        if (team != null) {
+            player.sendPacket(
+                    new PacketServerGlobalValueChangeNotify(team, "SGV_PlayerTeam_Phlogiston", 100f));
         }
     }
 
