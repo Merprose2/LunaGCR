@@ -614,10 +614,12 @@ public class Scene {
     }
 
     public GameEntity getEntityByConfigId(int configId, int groupId) {
-        return this.entities.values().stream()
-                .filter(x -> x.getConfigId() == configId && x.getGroupId() == groupId)
-                .findFirst()
-                .orElse(null);
+        // Called for every spawn entry on every tick and for every member of a group that loads, so
+        // this is a plain loop over the same map (same iteration order, same first match).
+        for (var entity : this.entities.values()) {
+            if (entity.getGroupId() == groupId && entity.getConfigId() == configId) return entity;
+        }
+        return null;
     }
 
     @Nullable public Route getSceneRouteById(int routeId) {
