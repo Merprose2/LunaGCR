@@ -75,6 +75,11 @@ public abstract class GameEntity {
             new Int2ObjectOpenHashMap<>();
 
     @Getter private Map<String, Float> globalAbilityValues = new HashMap<>();
+    // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 0a5d9e90
+    // Global positions written by SetGlobalPos and read back by a Summon born on one.
+    @Getter
+    private final Map<String, emu.grasscutter.game.world.Position> globalAbilityPositions =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public GameEntity(Scene scene) {
         this.scene = scene;
@@ -184,6 +189,16 @@ public abstract class GameEntity {
         if (data.state == AbilityModifier.State.Limbo && hpThresholdRatio > 0.0f) {
             Grasscutter.getLogger().info("Limbo set to " + hpThresholdRatio);
             this.setLimbo(hpThresholdRatio);
+        }
+    }
+
+    // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit d9637b97
+    // The limbo gate is sticky; a Limbo modifier that ends has to release it or the entity stays
+    // damage-proof below its threshold for the rest of its life.
+    public void onRemoveAbilityModifier(AbilityModifier data) {
+        if (data != null && data.state == AbilityModifier.State.Limbo) {
+            limbo = false;
+            limboHpThreshold = 0f;
         }
     }
 

@@ -19,6 +19,10 @@ public final class ActionRemoveModifier extends AbilityActionHandler {
         }
 
         ability.getModifiers().remove(action.modifierName);
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit d9637b97
+        if (ability.getData() != null && ability.getData().modifiers != null) {
+            target.onRemoveAbilityModifier(ability.getData().modifiers.get(action.modifierName));
+        }
         return true;
     }
 }

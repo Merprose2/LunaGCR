@@ -350,6 +350,9 @@ public class AbilityModifier implements Serializable {
 
         public DynamicFloat limboByTargetMaxHPRatio = DynamicFloat.ZERO;
 
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit d9637b97
+        // The ability JSON spells this "HealRatio"; without the alias it silently stays at ONE.
+        @SerializedName(value = "HealRatio", alternate = "healRatio")
         public DynamicFloat healRatio = DynamicFloat.ONE;
         public DynamicFloat speed = DynamicFloat.ONE;
 
@@ -377,6 +380,10 @@ public class AbilityModifier implements Serializable {
         public String abilityName;
         public String globalValueKey;
         public String abilityFormula;
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 0a5d9e90
+        // The born block of a position-writing action or of a Summon keyed on a global position.
+        public Map<String, Object> born;
+
         public String srcTarget, dstTarget;
         public String srcKey, dstKey;
         @SerializedName(value = "targetPredicates", alternate = "KNABHPHLAAB")
@@ -393,6 +400,10 @@ public class AbilityModifier implements Serializable {
 
         public int skillID;
         public int resistanceListID;
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit d9637b97
+        // The ability JSON spells this "monsterId"; the case mismatch left it at 0, so every Summon
+        // action failed with "Failed to find monster by ID 0".
+        @SerializedName(value = "monsterId", alternate = "monsterID")
         public int monsterID;
         public int summonTag;
 

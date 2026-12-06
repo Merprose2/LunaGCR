@@ -31,7 +31,7 @@ public class ActionSummon extends AbilityActionHandler {
             return false;
         }
 
-        var pos = new Position(summonPosRot.getPos());
+        var pos = resolveSummonPosition(target, action, summonPosRot.getPos());
         var rot = new Position(summonPosRot.getRot());
         var monsterId = action.monsterID;
 
@@ -68,5 +68,24 @@ public class ActionSummon extends AbilityActionHandler {
         } else {
             return false;
         }
+    }
+
+    // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 0a5d9e90
+    // A summon born on a global position key takes the server's copy of that key (written by
+    // ActionSetGlobalPos). The vector in the notify is empty for it (proto3 omits zero fields), which
+    // parsed back as the world origin and dropped the summon through the terrain.
+    private static Position resolveSummonPosition(
+            GameEntity caster,
+            AbilityModifierAction action,
+            emu.grasscutter.net.proto.VectorOuterClass.Vector clientPos) {
+        var born = action.born;
+        if (born != null && "ConfigBornByGlobalValue".equals(String.valueOf(born.get("$type")))) {
+            Object key = born.get("positionKey");
+            if (key != null && caster != null) {
+                Position stored = caster.getGlobalAbilityPositions().get(String.valueOf(key));
+                if (stored != null) return new Position(stored);
+            }
+        }
+        return new Position(clientPos);
     }
 }
