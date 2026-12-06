@@ -45,6 +45,8 @@ import emu.grasscutter.data.excels.leyline.LeyLineChallengeConstData;
 import emu.grasscutter.data.excels.leyline.LeyLineChallengeData;
 import emu.grasscutter.data.excels.leyline.LeyLineDifficultyData;
 import emu.grasscutter.data.excels.leyline.LeyLineDungeonData;
+import emu.grasscutter.data.excels.leyline.LeyLineLevelConfigData;
+import emu.grasscutter.data.excels.leyline.LeyLineLevelData;
 import emu.grasscutter.data.excels.world.WeatherData;
 import emu.grasscutter.data.excels.world.WorldAreaData;
 import emu.grasscutter.data.excels.world.WorldLevelData;
@@ -332,6 +334,12 @@ public final class GameData {
             new Int2ObjectOpenHashMap<>();
     @Getter
     private static final Int2ObjectMap<LeyLineDungeonData> leyLineDungeonDataMap =
+            new Int2ObjectOpenHashMap<>();
+    @Getter
+    private static final Int2ObjectMap<LeyLineLevelData> leyLineLevelDataMap =
+            new Int2ObjectOpenHashMap<>();
+    @Getter
+    private static final Int2ObjectMap<LeyLineLevelConfigData> leyLineLevelConfigDataMap =
             new Int2ObjectOpenHashMap<>();
     @Getter
     private static final Int2ObjectMap<LeyLineChallengeConstData> leyLineChallengeConstDataMap =

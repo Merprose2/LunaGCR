@@ -3,6 +3,9 @@ package emu.grasscutter.game.stygian;
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.excels.leyline.*;
+import emu.grasscutter.game.activity.leylinechallenge.StygianBossMonster;
+import emu.grasscutter.game.activity.leylinechallenge.StygianBossRoster;
+import emu.grasscutter.game.activity.leylinechallenge.StygianRounds;
 import emu.grasscutter.game.entity.*;
 import emu.grasscutter.game.player.*;
 import emu.grasscutter.game.props.LifeState;
@@ -87,13 +90,10 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
     private static final Position POS_SKY = new Position(500.186f, 294.873f, 500.061f);
     private static final Position ROT_ARENA = new Position(0f, 267.019f, 0f);
 
-    // Battle waves. One special monster per wave; extend when lineups are mapped.
-    private static final int[] WAVE_MONSTERS = {26310505};
-    private static final int MONSTER_LEVEL = 40;
-    private static final int WAVES_PER_ROUND = 2;
+    // Boss of a round when the roster has no mapping for the round's boss icon.
+    private static final int DEFAULT_BOSS_MONSTER = 26310505;
     private static final Position POS_MONSTER = new Position(500.044f, 249.873f, 499.898f);
     private static final Position ROT_MONSTER = new Position(0f, 92.217f, 0f);
-    private static final float[] WAVE_SPAWN_OFFSETS = {0f, 3f, -3f, 6f, -6f};
 
     // Custom gallery score boards / progress ids (CustomGalleryProgressExcelConfigData group 50702)
     private static final int PROGRESS_PREPARE_MAIN = 50702001;
@@ -103,13 +103,13 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
     private static final int PROGRESS_BATTLE_COUNTDOWN = 1002;
     private static final int PROGRESS_BATTLE_NOSCORE = 50702013;
     private static final int TARGET_BANNER_START = 50701001;
-    private static final int BATTLE_TIME_LIMIT = 600;
+    /** Battle time limit when the level row carries none; difficulty 6 uses 180 seconds. */
+    private static final int DEFAULT_TIME_LIMIT = 600;
     /** Lozenge ids hidden in the GlobalData UI hint (50702002-50702016). */
     private static final String HIDE_LOZENGE_IDS =
             "50702002,50702003,50702004,50702005,50702008,50702009,50702010,50702011,50702012,"
                     + "50702013,50702014,50702015,50702016";
 
-    private static final int REVISE_LEVEL_BASE = 39; // LPLCCACPIAI, ABEGKKOCBBE = base + 1
 
     // =====================================================================
     // State
@@ -124,11 +124,11 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
 
     @Getter private Phase phase = Phase.IDLE;
     @Getter private int difficulty = 1;
-    @Getter private int currentRound = 1;
     private int dungeonId = 0;
     private int prepareGalleryId = 83303;
     private int battleGalleryId = 83304;
-    private int waveIndex = 0;
+    /** Round progress of the current run (any unfinished round may be fought, in any order). */
+    private StygianRounds rounds = new StygianRounds();
     private long battleStartMs = 0;
     private final List<Integer> activeWaveEntityIds = new ArrayList<>();
     /** rounds completed per difficulty (watcher progress / unlock data). */
@@ -212,8 +212,54 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
         return GameData.getLeyLineDungeonDataMap().get(row);
     }
 
+    /** Level row (LeyLineLevelExcelConfigData) of the selected difficulty in the active schedule. */
+    private LeyLineLevelData levelData() {
+        var schedule = getScheduleData();
+        if (schedule == null || schedule.getLevelIdList() == null) {
+            return null;
+        }
+        var ids = schedule.getLevelIdList();
+        if (difficulty < 1 || difficulty > ids.size()) {
+            return null;
+        }
+        return GameData.getLeyLineLevelDataMap().get((int) ids.get(difficulty - 1));
+    }
+
+    /** DungeonReviseLevelNotify base level (39 on difficulty 1); monsters are one level above. */
+    private int reviseLevel() {
+        var level = levelData();
+        return level != null && level.getReviseLevel() > 0 ? level.getReviseLevel() : 39;
+    }
+
     private int monsterLevel() {
-        return REVISE_LEVEL_BASE + 1; // matches DungeonReviseLevelNotify 39 -> 40
+        return reviseLevel() + 1;
+    }
+
+    private int timeLimit() {
+        var level = levelData();
+        if (level != null && level.getTimeLimitSeconds() > 0) {
+            return level.getTimeLimitSeconds();
+        }
+        return difficulty >= 6 ? 180 : DEFAULT_TIME_LIMIT;
+    }
+
+    /** Monster of the current round: roster by boss icon, else the default boss. */
+    private int bossMonsterId() {
+        var level = levelData();
+        var configs = level != null ? level.getLevelConfigList() : null;
+        int round = rounds.round();
+        if (configs != null && round >= 1 && round <= configs.size()) {
+            var config = GameData.getLeyLineLevelConfigDataMap().get((int) configs.get(round - 1));
+            if (config != null) {
+                int id = StygianBossRoster.monster(difficulty, config.getSpecialMonsterIcon());
+                if (id > 0 && GameData.getMonsterDataMap().containsKey(id)) {
+                    return id;
+                }
+                Grasscutter.getLogger()
+                        .debug("[Stygian] no roster boss for {} -> default", config.getSpecialMonsterIcon());
+            }
+        }
+        return DEFAULT_BOSS_MONSTER;
     }
 
     // =====================================================================
@@ -366,7 +412,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
         }
 
         this.difficulty = difficulty;
-        this.currentRound = 1;
+        this.rounds = new StygianRounds();
         this.roundTeams.clear();
         this.phase = Phase.PREPARE;
 
@@ -398,9 +444,11 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
             return;
         }
         if (round < 1 || round > 3) {
-            round = this.currentRound;
+            round = rounds.round();
         }
-        this.currentRound = round;
+        if (!rounds.selectRound(round)) {
+            return; // round already cleared
+        }
         if (avatarIds != null && !avatarIds.isEmpty()) {
             this.roundTeams.put(round, new ArrayList<>(avatarIds));
             this.applyTemporaryTeam(avatarIds);
@@ -411,7 +459,6 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
 
         // Move to a fresh battle instance of the same dungeon.
         this.phase = Phase.BATTLE_READY;
-        this.waveIndex = 0;
         this.activeWaveEntityIds.clear();
 
         // Officially the old instance is settled while the new one loads.
@@ -488,8 +535,8 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
         player.sendPacket(this.buildActivityInfoNotify());
         player.sendPacket(this.buildStygianStateNotify());
 
+        rounds.abortBattle();
         this.phase = Phase.PREPARE;
-        this.waveIndex = 0;
         this.sendPrepareGalleryRestart();
         this.spawnPrepareBlossom();
         this.sendLevelList();
@@ -504,29 +551,30 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
         if (this.phase != Phase.BATTLE) {
             return;
         }
-        this.activeWaveEntityIds.remove(Integer.valueOf(monster.getId()));
-        if (!this.activeWaveEntityIds.isEmpty()) {
-            return; // wave still alive
+        if (!this.activeWaveEntityIds.remove(Integer.valueOf(monster.getId()))) {
+            return;
         }
-        this.waveIndex++;
-        if (this.waveIndex < WAVES_PER_ROUND) {
-            this.spawnWave();
-        } else {
-            this.finishRound();
+        if (!rounds.defeated(monster.getId())) {
+            return;
         }
+        this.finishRound();
     }
 
-    /** All waves of the round are cleared. */
+    /** The boss of the round is defeated. */
     private void finishRound() {
         int costTime = (int) ((System.currentTimeMillis() - this.battleStartMs) / 1000L);
         this.completedRounds.merge(this.difficulty, 1, Integer::sum);
 
-        // activity watcher rewards (difficulty completion rows of activity 5269)
-        player
-                .getActivityManager()
-                .triggerWatcher(
-                        WatcherTriggerType.TRIGGER_LEY_LINE_CHALLENGE_FINISH_DIFFICULTY,
-                        String.valueOf(this.difficulty));
+        // activity watcher rewards (difficulty completion rows of activity 5269): a difficulty
+        // counts as finished once all three rounds are cleared
+        boolean complete = rounds.phase() == StygianRounds.Phase.COMPLETE;
+        if (complete) {
+            player
+                    .getActivityManager()
+                    .triggerWatcher(
+                            WatcherTriggerType.TRIGGER_LEY_LINE_CHALLENGE_FINISH_DIFFICULTY,
+                            String.valueOf(this.difficulty));
+        }
 
         // stop the battle gallery (successful completion)
         player.sendPacket(
@@ -561,11 +609,9 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
 
         player.sendPacket(this.buildActivityInfoNotify());
 
-        if (this.currentRound < 3) {
-            // next round: prepare phase in place (same as the give-up flow)
+        if (!complete) {
+            // next unfinished round: prepare phase in place (same as the give-up flow)
             this.phase = Phase.PREPARE;
-            this.waveIndex = 0;
-            this.currentRound++;
             this.sendPrepareGalleryRestart();
             this.spawnPrepareBlossom();
             this.sendLevelList();
@@ -594,7 +640,6 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
         }
 
         this.phase = prepare ? Phase.PREPARE : Phase.BATTLE_READY;
-        this.waveIndex = 0;
         this.activeWaveEntityIds.clear();
 
         if (player.getWorld().transferPlayerToScene(player, dungeonData.getSceneId(), dungeonData)) {
@@ -637,7 +682,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
                     {
                         setData(
                                 DungeonReviseLevelNotify.newBuilder()
-                                        .setLPLCCACPIAI(REVISE_LEVEL_BASE)
+                                        .setLPLCCACPIAI(reviseLevel())
                                         .setDungeonId(dungeonId)
                                         .setABEGKKOCBBE(monsterLevel())
                                         .build());
@@ -876,7 +921,6 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
     private void startBattle() {
         this.phase = Phase.BATTLE;
         this.battleStartMs = System.currentTimeMillis();
-        this.waveIndex = 0;
 
         // GalleryStartNotify
         player.sendPacket(
@@ -936,7 +980,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
                 this.battleBoard("battle_customgallery.countdown",
                         _CustomGalleryScoreBoardTypeOuterClass._CustomGalleryScoreBoardType
                                 ._CustomGalleryScoreBoardType_CUSTOM_GALLERY_SCORE_BOARD_COUNTDOWN,
-                        BATTLE_TIME_LIMIT,
+                        timeLimit(),
                         PROGRESS_BATTLE_COUNTDOWN,
                         true));
         this.pushBattleBoards(
@@ -949,7 +993,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
                 this.battleBoard("battle_customgallery.countdown",
                         _CustomGalleryScoreBoardTypeOuterClass._CustomGalleryScoreBoardType
                                 ._CustomGalleryScoreBoardType_CUSTOM_GALLERY_SCORE_BOARD_COUNTDOWN,
-                        BATTLE_TIME_LIMIT,
+                        timeLimit(),
                         PROGRESS_BATTLE_COUNTDOWN,
                         true),
                 this.battleBoard("battle_customgallery.noscore",
@@ -992,13 +1036,13 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
         player.getScene().removeEntity(blossom, VisionType.VisionType_VISION_DIE);
     }
 
-    /** Spawn the current wave of Stygian monsters. */
+    /** Spawn the boss of the current round. */
     private void spawnWave() {
         var scene = player.getScene();
         if (scene == null) {
             return;
         }
-        int monsterId = WAVE_MONSTERS[Math.min(this.waveIndex, WAVE_MONSTERS.length - 1)];
+        int monsterId = bossMonsterId();
         var monsterData = GameData.getMonsterDataMap().get(monsterId);
         if (monsterData == null) {
             Grasscutter.getLogger().error("[Stygian] Monster {} not found!", monsterId);
@@ -1006,15 +1050,21 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
         }
 
         this.activeWaveEntityIds.clear();
-        int count = 1 + this.waveIndex; // wave 0: 1 monster, wave 1: 2 monsters, ...
-        for (int i = 0; i < count; i++) {
-            float offset = WAVE_SPAWN_OFFSETS[i % WAVE_SPAWN_OFFSETS.length];
-            var pos = new Position(POS_MONSTER.getX() + offset, POS_MONSTER.getY(), POS_MONSTER.getZ() + offset * 0.5f);
-            var monster =
-                    new EntityMonster(scene, monsterData, pos, ROT_MONSTER.clone(), monsterLevel());
-            scene.addEntity(monster);
-            this.activeWaveEntityIds.add(monster.getId());
+        var monster =
+                new StygianBossMonster(
+                        scene, monsterData, POS_MONSTER.clone(), ROT_MONSTER.clone(), monsterLevel());
+        if (!rounds.start(monster.getId())) {
+            return;
         }
+        scene.addEntity(monster);
+        this.activeWaveEntityIds.add(monster.getId());
+        Grasscutter.getLogger()
+                .debug(
+                        "[Stygian] difficulty {} round {} boss {} level {}",
+                        difficulty,
+                        rounds.round(),
+                        monsterId,
+                        monsterLevel());
     }
 
     // =====================================================================
@@ -1048,7 +1098,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
                         .setName(name)
                         .setType(type)
                         .setCurrentScore(currentScore)
-                        .setTargetScore(BATTLE_TIME_LIMIT)
+                        .setTargetScore(timeLimit())
                         .addProgressIdList(progressId);
         if (withDetail) {
             if (type
@@ -1179,7 +1229,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
     private BasePacket buildStygianStateNotify() {
         var proto = emu.grasscutter.net.proto.GCPDKENEPKOOuterClass.GCPDKENEPKO.newBuilder();
         proto.setDifficulty(this.difficulty);
-        proto.setCurRoundNum(this.currentRound);
+        proto.setCurRoundNum(rounds.round());
         for (int round = 1; round <= 3; round++) {
             var record =
                     DDBNDHNGEMFOuterClass.DDBNDHNGEMF.newBuilder()
@@ -1323,6 +1373,5 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
     public void reset() {
         this.phase = Phase.IDLE;
         this.activeWaveEntityIds.clear();
-        this.waveIndex = 0;
     }
 }
