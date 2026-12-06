@@ -15,7 +15,8 @@ import lombok.Setter;
         label = "clear",
         usage = {
             "(all|wp|art|mat) [lv<max level>] [r<max refinement>] [<max rarity>*]",
-            "item <itemId> [x<amount>]"
+            "item <itemId> [x<amount>]",
+            "arrewards"
         },
         permission = "player.clearinv",
         permissionTargeted = "player.clearinv.others")
@@ -60,6 +61,16 @@ public final class ClearCommand implements CommandHandler {
         }
 
         String playerString = targetPlayer.getNickname(); // Should probably be UID instead but whatever
+        if (args.get(0).equals("arrewards")) {
+            // Adventure Rank rewards marked as taken (e.g. kept from an earlier playthrough)
+            int n = targetPlayer.getRewardedLevels().size();
+            targetPlayer.setRewardedLevels(new HashSet<>());
+            targetPlayer.save();
+            targetPlayer.sendLevelRewardState();
+            CommandHandler.sendMessage(sender, "Adventure Rank rewards can be claimed again by "
+                    + playerString + " (" + n + " were marked as taken).");
+            return;
+        }
         if (args.get(0).equals("item")) {
             clearItem(sender, targetPlayer, args);
             return;
