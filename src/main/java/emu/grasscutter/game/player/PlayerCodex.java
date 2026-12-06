@@ -24,6 +24,14 @@ public class PlayerCodex {
     @Getter private Set<Integer> unlockedReliquary;
     @Getter private Set<Integer> unlockedReliquarySuitCodex;
 
+    // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit ab8b7327
+    // Push tips (tutorial codex): tipId -> state (1 unread, 3 finished). Missing in older documents.
+    private Map<Integer, Integer> pushTipsState;
+    // Tips whose reward has been claimed.
+    private Set<Integer> claimedPushTipsReward;
+    // Codex ids (PushTipsCodexExcelConfigData.Id) the player has opened in the codex.
+    private Set<Integer> viewedPushTipsCodex;
+
     public PlayerCodex() {
         this.unlockedWeapon = new HashSet<>();
         this.unlockedAnimal = new HashMap<>();
@@ -33,6 +41,26 @@ public class PlayerCodex {
         this.unlockedView = new HashSet<>();
         this.unlockedReliquary = new HashSet<>();
         this.unlockedReliquarySuitCodex = new HashSet<>();
+        this.pushTipsState = new HashMap<>();
+        this.claimedPushTipsReward = new HashSet<>();
+        this.viewedPushTipsCodex = new HashSet<>();
+    }
+
+    // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit ab8b7327
+    /** Never null, even for documents saved before push tips existed. */
+    public Map<Integer, Integer> getPushTipsState() {
+        if (this.pushTipsState == null) this.pushTipsState = new HashMap<>();
+        return this.pushTipsState;
+    }
+
+    public Set<Integer> getClaimedPushTipsReward() {
+        if (this.claimedPushTipsReward == null) this.claimedPushTipsReward = new HashSet<>();
+        return this.claimedPushTipsReward;
+    }
+
+    public Set<Integer> getViewedPushTipsCodex() {
+        if (this.viewedPushTipsCodex == null) this.viewedPushTipsCodex = new HashSet<>();
+        return this.viewedPushTipsCodex;
     }
 
     public PlayerCodex(Player player) {

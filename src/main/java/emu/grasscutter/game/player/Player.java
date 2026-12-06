@@ -609,6 +609,13 @@ public class Player implements PlayerHook, FieldFetch {
         var updatedIds = new HashSet<>(seenMonsterIds == null ? Set.<Integer>of() : seenMonsterIds);
         updatedIds.add(monsterId);
         seenMonsterIds = updatedIds;
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit ab8b7327
+        try {
+            PushTipsManager.of(this).onNewMonster(monsterId);
+        } catch (Throwable t) {
+            Grasscutter.getLogger()
+                    .warn("[PushTips] new monster {} hook failed: {}", monsterId, t.toString());
+        }
         return true;
     }
 
@@ -1846,7 +1853,22 @@ public class Player implements PlayerHook, FieldFetch {
         session.send(new PacketMetNpcIdListNotify(getMetNpcIds()));
         session.send(new PacketSeenMonsterNotify(getSeenMonsterIds()));
         session.send(new PacketQuestGlobalVarNotify(this));
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit ab8b7327
+        // Tips met before they were tracked, so the codex matches this account's progress.
+        try {
+            PushTipsManager.of(this)
+                    .backfill(
+                            subQuestId -> {
+                                var quest = this.getQuestManager().getQuestById(subQuestId);
+                                return quest != null && quest.getState() == QuestState.QUEST_STATE_FINISHED;
+                            },
+                            monsterId -> this.getSeenMonsterIds().contains(monsterId));
+        } catch (RuntimeException e) {
+            Grasscutter.getLogger().warn("[PushTips] uid={} backfill failed", this.getUid(), e);
+        }
         session.send(new PacketCodexDataFullNotify(this));
+        session.send(new emu.grasscutter.server.packet.send.PacketPushTipsAllDataNotify(
+                PushTipsManager.of(this).states()));
 		
 		migrateWidgetQuickSlots();
 		session.send(new PacketAllWidgetDataNotify(this));

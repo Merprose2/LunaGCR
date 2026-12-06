@@ -327,6 +327,13 @@ public class GameQuest {
                 .getQuestManager()
                 .queueEvent(QuestContent.QUEST_CONTENT_FINISH_PLOT, this.subQuestId, 0);
         this.triggerStateEvents();
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit ab8b7327
+        try {
+            emu.grasscutter.game.player.PushTipsManager.of(this.getOwner()).onQuestFinished(this.subQuestId);
+        } catch (Throwable t) {
+            Grasscutter.getLogger()
+                    .warn("[PushTips] quest {} hook failed: {}", this.subQuestId, t.toString());
+        }
         this.getOwner()
                 .getScene()
                 .triggerDungeonEvent(DungeonPassConditionType.DUNGEON_COND_FINISH_QUEST, getSubQuestId());

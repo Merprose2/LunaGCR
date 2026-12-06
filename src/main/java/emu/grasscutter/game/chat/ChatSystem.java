@@ -61,6 +61,18 @@ public class ChatSystem implements ChatSystemHandler {
         player.sendPacket(new PacketPullPrivateChatRsp(chatHistory));
     }
 
+    // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 07668808
+    /** The player opened the chat with this partner: everything the partner sent is now read. */
+    public void handleReadPrivateChatReq(Player player, int partnerId) {
+        var messages = this.history.getOrDefault(player.getUid(), Map.of()).get(partnerId);
+        if (messages == null) return;
+        messages.replaceAll(
+                info ->
+                        info.getUid() == partnerId && !info.getIsRead()
+                                ? info.toBuilder().setIsRead(true).build()
+                                : info);
+    }
+
     public void handlePullRecentChatReq(Player player) {
         var playerHistory = this.history.computeIfAbsent(player.getUid(), uid -> new HashMap<>());
         if (!playerHistory.containsKey(GameConstants.SERVER_CONSOLE_UID)) {

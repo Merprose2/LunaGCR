@@ -20,6 +20,8 @@ public interface ChatSystemHandler {
 
     void handlePullPrivateChatReq(Player player, int targetUid);
 
+    void handleReadPrivateChatReq(Player player, int targetUid);
+
     void clearHistoryOnLogout(Player player);
 
     void handlePullRecentChatReq(Player player);

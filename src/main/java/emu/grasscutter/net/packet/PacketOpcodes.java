@@ -1335,6 +1335,7 @@ public final class PacketOpcodes {
     public static final int ProudSkillUpgradeRsp = 814;
     public static final int PushTipsAllDataNotify = 2160;
     public static final int PushTipsChangeNotify = 27921;
+    public static final int PushTipsReadFinishReq = 23277;
     public static final int PushTipsReadFinishRsp = 5659;
     public static final int QuestRenameAvatarReq = 9004;
     public static final int QuestRenameAvatarRsp = 26183;

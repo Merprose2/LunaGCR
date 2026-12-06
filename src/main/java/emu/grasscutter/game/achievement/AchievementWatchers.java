@@ -9,6 +9,7 @@ import emu.grasscutter.server.packet.send.PacketWatcherAllDataNotify;
 import java.util.ArrayList;
 import java.util.List;
 
+// Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit ab8b7327
 /**
  * Achievement watchers tracked by the client.
  *
@@ -31,12 +32,16 @@ public final class AchievementWatchers {
     }
 
     public static void sendAll(Player player) {
-        player.sendPacket(new PacketWatcherAllDataNotify(unfinishedIds(player.getAchievements())));
+        // Push tips watchers ride along: the client only reports triggers it was told to watch.
+        var ids = new java.util.LinkedHashSet<Integer>(unfinishedIds(player.getAchievements()));
+        ids.addAll(emu.grasscutter.game.player.PushTipsManager.of(player).pendingWatcherIds());
+        player.sendPacket(new PacketWatcherAllDataNotify(new ArrayList<>(ids)));
     }
 
     /** One watcher (an achievement id) progressed. */
     public static void onWatcherEvent(Player player, int watcherId, int addProgress) {
         if (player == null) return;
+        emu.grasscutter.game.player.PushTipsManager.of(player).onWatcherEvent(watcherId);
         var achievements = player.getAchievements();
         if (achievements == null || achievements.isInvalid(watcherId)) {
             Grasscutter.getLogger()

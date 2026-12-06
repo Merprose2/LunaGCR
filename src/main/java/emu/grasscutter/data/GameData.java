@@ -244,6 +244,19 @@ public final class GameData {
     @Getter private static final Int2ObjectMap<GalleryData> galleryDataMap = new Int2ObjectOpenHashMap<>();
     @Getter private static final Int2ObjectMap<CityData> cityDataMap = new Int2ObjectOpenHashMap<>();
 
+    // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit ab8b7327
+    @Getter
+    private static final Int2ObjectMap<emu.grasscutter.data.excels.codex.PushTipsConfigData>
+            pushTipsConfigDataMap = new Int2ObjectOpenHashMap<>();
+
+    @Getter
+    private static final Int2ObjectMap<emu.grasscutter.data.excels.codex.PushTipsCodexExcelConfigData>
+            pushTipsCodexExcelConfigDataMap = new Int2ObjectOpenHashMap<>();
+
+    @Getter
+    private static final Int2ObjectMap<emu.grasscutter.data.excels.GlobalWatcherConfigData>
+            globalWatcherConfigDataMap = new Int2ObjectOpenHashMap<>();
+
     @Getter
     private static final Int2ObjectMap<CodexAnimalData> codexAnimalDataMap =
             new Int2ObjectOpenHashMap<>();
