@@ -19,7 +19,7 @@ import java.util.Locale;
 				"load",
 				"reset",
 				"city <random|cityId|region>",
-				"finish <taskId>",
+				"finish <taskId|*>",
 				"support",
 				"preview <taskId|clear>",
 				"capture <taskId>",
@@ -165,6 +165,18 @@ public final class DailyTaskCommand implements CommandHandler {
             case "finish" -> {
                 if (args.size() < 2) {
                     this.sendUsageMessage(sender);
+                    return;
+                }
+
+                if (args.get(1).equals("*") || args.get(1).equalsIgnoreCase("all")) {
+                    // every unfinished commission, one after the other
+                    var ids = manager.getDailyTasks().stream()
+                            .filter(t -> !t.isFinished()).map(DailyTask::getTaskId).toList();
+                    int done = 0;
+                    for (int id : ids) if (manager.finishDailyTask(id)) done++;
+                    CommandHandler.sendMessage(sender, ids.isEmpty()
+                            ? "No unfinished daily commissions."
+                            : "Completed %d of %d unfinished daily commissions.".formatted(done, ids.size()));
                     return;
                 }
 
