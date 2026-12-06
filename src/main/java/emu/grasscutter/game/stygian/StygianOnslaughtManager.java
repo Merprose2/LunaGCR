@@ -135,6 +135,8 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
     private final Map<Integer, Integer> completedRounds = new HashMap<>();
     /** confirmed team per round (round -> avatar ids), for the ActivityInfo round records. */
     private final Map<Integer, List<Integer>> roundTeams = new HashMap<>();
+    /** cleared rounds of the current run (round -> seconds spent). */
+    private final Map<Integer, Integer> roundCostTimes = new HashMap<>();
 
     public StygianOnslaughtManager(Player player) {
         super(player);
@@ -414,6 +416,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
         this.difficulty = difficulty;
         this.rounds = new StygianRounds();
         this.roundTeams.clear();
+        this.roundCostTimes.clear();
         this.phase = Phase.PREPARE;
 
         this.dungeonId = dungeonForDifficulty(difficulty);
@@ -533,7 +536,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
                 });
 
         player.sendPacket(this.buildActivityInfoNotify());
-        player.sendPacket(this.buildStygianStateNotify());
+        player.sendPacket(this.buildStygianStateNotify(false, 0));
 
         rounds.abortBattle();
         this.phase = Phase.PREPARE;
@@ -554,15 +557,17 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
         if (!this.activeWaveEntityIds.remove(Integer.valueOf(monster.getId()))) {
             return;
         }
+        int clearedRound = rounds.round();
         if (!rounds.defeated(monster.getId())) {
             return;
         }
-        this.finishRound();
+        this.finishRound(clearedRound);
     }
 
     /** The boss of the round is defeated. */
-    private void finishRound() {
+    private void finishRound(int clearedRound) {
         int costTime = (int) ((System.currentTimeMillis() - this.battleStartMs) / 1000L);
+        this.roundCostTimes.put(clearedRound, Math.max(1, costTime));
         this.completedRounds.merge(this.difficulty, 1, Integer::sum);
 
         // activity watcher rewards (difficulty completion rows of activity 5269): a difficulty
@@ -590,7 +595,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
                     }
                 });
 
-        player.sendPacket(this.buildStygianStateNotify());
+        player.sendPacket(this.buildStygianStateNotify(true, clearedRound));
 
         // settle the dungeon (success)
         var settle =
@@ -1225,18 +1230,42 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
                 });
     }
 
-    /** GCPDKENEPKO (5444) - the Stygian challenge state (round records). */
-    private BasePacket buildStygianStateNotify() {
+    /** Record of one round: finished flag, time spent and the team that fought it. */
+    private DDBNDHNGEMFOuterClass.DDBNDHNGEMF.Builder roundRecord(int round) {
+        var record =
+                DDBNDHNGEMFOuterClass.DDBNDHNGEMF.newBuilder()
+                        .setILLJNLJAADM(LNHPDECBPMOOuterClass.LNHPDECBPMO.getDefaultInstance())
+                        .setAAKAOLKKNGC(round);
+        if (rounds.isRoundCleared(round)) {
+            record.setIsFinished(true).setCostTime(roundCostTimes.getOrDefault(round, 1));
+            var team = JLHFIDHPJMFOuterClass.JLHFIDHPJMF.newBuilder().setUid(player.getUid());
+            for (int avatarId : roundTeams.getOrDefault(round, List.of())) {
+                var avatar = player.getAvatars().getAvatarById(avatarId);
+                team.addAvatarInfoList(
+                        SocialShowAvatarInfoOuterClass.SocialShowAvatarInfo.newBuilder()
+                                .setAvatarId(avatarId)
+                                .setLevel(avatar != null ? avatar.getLevel() : 1));
+            }
+            record.addTeamInfoList(team);
+        }
+        return record;
+    }
+
+    /**
+     * GCPDKENEPKO (5444) - the Stygian challenge state (round records). On a cleared round it
+     * carries is_succ and the cleared round's record; without it the client shows the round as
+     * failed.
+     */
+    private BasePacket buildStygianStateNotify(boolean succ, int clearedRound) {
         var proto = emu.grasscutter.net.proto.GCPDKENEPKOOuterClass.GCPDKENEPKO.newBuilder();
         proto.setDifficulty(this.difficulty);
-        proto.setCurRoundNum(rounds.round());
+        proto.setCurRoundNum(succ ? clearedRound : rounds.round());
+        if (succ) {
+            proto.setIsSucc(true);
+            proto.setNJGHAICLFFA(roundRecord(clearedRound));
+        }
         for (int round = 1; round <= 3; round++) {
-            var record =
-                    DDBNDHNGEMFOuterClass.DDBNDHNGEMF.newBuilder()
-                            .setILLJNLJAADM(
-                                    LNHPDECBPMOOuterClass.LNHPDECBPMO.getDefaultInstance())
-                            .setAAKAOLKKNGC(round);
-            proto.addKDFMEPMGGHJ(record);
+            proto.addKDFMEPMGGHJ(roundRecord(round));
         }
         return new BasePacket(PacketOpcodes.GCPDKENEPKO) {
             {
@@ -1279,10 +1308,7 @@ public final class StygianOnslaughtManager extends BasePlayerManager {
                         .setTimestamp(System.currentTimeMillis())
                         .setScheduleId(scheduleId);
         for (int round = 1; round <= 3; round++) {
-            currentRecord.addKDFMEPMGGHJ(
-                    DDBNDHNGEMFOuterClass.DDBNDHNGEMF.newBuilder()
-                            .setILLJNLJAADM(LNHPDECBPMOOuterClass.LNHPDECBPMO.getDefaultInstance())
-                            .setAAKAOLKKNGC(round));
+            currentRecord.addKDFMEPMGGHJ(roundRecord(round));
         }
         detail.addHDAKHICDPPN(currentRecord);
 
