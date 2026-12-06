@@ -9,6 +9,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import lombok.*;
 import org.bson.types.ObjectId;
 
+// Looked up by (owner, group) every time a group loads; the owner index alone reads every group the
+// owner ever visited.
+@Indexes(@Index(fields = {@Field("ownerUid"), @Field("groupId")}))
 @Entity(value = "group_instances", useDiscriminator = false)
 public final class SceneGroupInstance {
     @Id private ObjectId id;
