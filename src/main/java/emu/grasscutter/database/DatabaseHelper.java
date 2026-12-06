@@ -23,7 +23,10 @@ import emu.grasscutter.game.quest.GameMainQuest;
 import emu.grasscutter.game.world.SceneGroupInstance;
 import emu.grasscutter.utils.objects.Returnable;
 import io.netty.util.concurrent.FastThreadLocalThread;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -106,15 +109,34 @@ public final class DatabaseHelper {
         }
     }
 
+    /**
+     * Objects that have a save waiting on their lane which has not started yet. A save writes the
+     * object as it is when the save runs, so a second request while one is still waiting adds
+     * nothing: the waiting save already writes the newer state. (Scene groups ask for three saves of
+     * the same instance within one tick as they load.) Compared by identity, like the lane choice.
+     */
+    private static final Map<Object, Boolean> savesWaiting =
+            Collections.synchronizedMap(new IdentityHashMap<>());
+
     /** SB-07: queue a save on the object's lane; if the lanes are shut down, save right here. */
     private static void queueSave(Object object, Runnable save) {
-        save = retryOnConcurrentChange(save);
+        if (object != null && savesWaiting.put(object, Boolean.TRUE) != null) {
+            return; // a save of this object is already waiting and will write its current state
+        }
+        Runnable write = retryOnConcurrentChange(save);
+        Runnable task =
+                () -> {
+                    // Cleared before the write starts, so a change made from here on queues a new save.
+                    if (object != null) savesWaiting.remove(object);
+                    write.run();
+                };
         try {
-            saveLanes.submit(object, save);
+            saveLanes.submit(object, task);
         } catch (RejectedExecutionException shuttingDown) {
             // Late save during shutdown: do it synchronously rather than lose it.
+            if (object != null) savesWaiting.remove(object);
             try {
-                save.run();
+                write.run();
             } catch (Throwable t) {
                 logSaveError(object, t);
             }
