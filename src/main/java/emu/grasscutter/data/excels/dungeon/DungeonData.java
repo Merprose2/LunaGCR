@@ -32,6 +32,8 @@ public class DungeonData extends GameResource {
     @Getter private int statueCostID;
     @Getter private int statueCostCount;
     @Getter private int statueDrop;
+    /** DungeonSerialConfigData id; Trounce rows of one boss share it across difficulties. */
+    @Getter private int serialId;
 
     // not part of DungeonExcelConfigData
     @Getter private RewardPreviewData rewardPreviewData;

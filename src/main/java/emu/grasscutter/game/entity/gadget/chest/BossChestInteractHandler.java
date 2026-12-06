@@ -2,6 +2,7 @@ package emu.grasscutter.game.entity.gadget.chest;
 
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.common.ItemParamData;
+import emu.grasscutter.game.dungeons.WeeklyBossRewards;
 import emu.grasscutter.game.entity.gadget.GadgetChest;
 import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.player.Player;
@@ -21,6 +22,16 @@ public class BossChestInteractHandler implements ChestInteractHandler {
     }
 
     public boolean onInteract(GadgetChest chest, Player player, boolean useCondensedResin) {
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit f0cbdb25: weekly boss price and limit.
+        var weekly = WeeklyBossRewards.weeklyDungeonOf(player);
+        if (weekly == null) return grant(chest, player, useCondensedResin);
+        var meta = chest.getGadget().getMetaGadget();
+        var quote = WeeklyBossRewards.quote(player, weekly, meta == null || meta.boss_chest == null ? 60 : meta.boss_chest.resin);
+        if (useCondensedResin || !quote.allowed() || !WeeklyBossRewards.canAfford(player, quote)) return false;
+        return grant(chest, player, false) && WeeklyBossRewards.charge(player, weekly, quote);
+    }
+
+    private boolean grant(GadgetChest chest, Player player, boolean useCondensedResin) {
         var blossomRewards =
                 player
                         .getScene()

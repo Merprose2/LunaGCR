@@ -4,6 +4,7 @@ import emu.grasscutter.game.player.ProgressTriggers;
 
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.game.drop.DropSystem;
+import emu.grasscutter.game.dungeons.WeeklyBossRewards;
 import emu.grasscutter.game.entity.EntityGadget;
 import emu.grasscutter.game.entity.gadget.chest.BossChestInteractHandler;
 import emu.grasscutter.game.entity.gadget.chest.NormalChestInteractHandler;
@@ -200,7 +201,23 @@ public class GadgetChest extends GadgetContent {
                     interact, Retcode.RET_SVR_ERROR_VALUE));
             return false;
         }
-        if (!player.getResinManager().useResin(chest.boss_chest.resin)) {
+        // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit f0cbdb25: weekly boss price and limit.
+        var weekly = WeeklyBossRewards.weeklyDungeonOf(player);
+        if (weekly != null) {
+            var quote = WeeklyBossRewards.quote(player, weekly, chest.boss_chest.resin);
+            if (!quote.allowed()
+                    || req.getResinCostType() == ResinCostTypeOuterClass.ResinCostType.ResinCostType_CONDENSE) {
+                player.sendPacket(new PacketGadgetInteractRsp(gadget.getId(), gadget.getGadgetId(),
+                        interact, Retcode.RET_SVR_ERROR_VALUE));
+                return false;
+            }
+            if (!WeeklyBossRewards.canAfford(player, quote)
+                    || !WeeklyBossRewards.charge(player, weekly, quote)) {
+                player.sendPacket(new PacketGadgetInteractRsp(gadget.getId(), gadget.getGadgetId(),
+                        interact, Retcode.RET_RESIN_NOT_ENOUGH_VALUE));
+                return false;
+            }
+        } else if (!player.getResinManager().useResin(chest.boss_chest.resin)) {
             player.sendPacket(new PacketGadgetInteractRsp(gadget.getId(), gadget.getGadgetId(),
                     interact, Retcode.RET_RESIN_NOT_ENOUGH_VALUE));
             return false;
@@ -230,13 +247,23 @@ public class GadgetChest extends GadgetContent {
         if (bossChest != null) {
             var players = bossRewardPlayers();
 
-            gadgetInfo.setBossChest(
+            var info =
                     BossChestInfo.newBuilder()
                             .setMonsterConfigId(bossChest.monster_config_id)
                             .setResin(bossChest.resin)
                             .addAllQualifyUidList(players)
-                            .addAllRemainUidList(players.stream().filter(uid -> !claimedBossRewards.contains(uid)).toList())
-                            .build());
+                            .addAllRemainUidList(players.stream().filter(uid -> !claimedBossRewards.contains(uid)).toList());
+            // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit f0cbdb25: per-player weekly price.
+            var weekly = WeeklyBossRewards.asWeekly(getGadget().getScene().getDungeonManager() == null
+                    ? null : getGadget().getScene().getDungeonManager().getDungeonData());
+            if (weekly != null) {
+                for (var viewer : getGadget().getScene().getPlayers()) {
+                    if (players.contains(viewer.getUid())) {
+                        info.putUidDiscountMap(viewer.getUid(), WeeklyBossRewards.discountInfo(viewer, weekly));
+                    }
+                }
+            }
+            gadgetInfo.setBossChest(info.build());
         }
     }
 }

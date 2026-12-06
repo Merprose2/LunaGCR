@@ -70,9 +70,9 @@ public final class DungeonSystem extends BaseGameSystem {
         var questDungeons = player.getQuestManager().questsForDungeon(entry);
 
         if (questDungeons.size() > 0) {
-            player.sendPacket(new PacketDungeonEntryInfoRsp(entry.getPointData(), questDungeons));
+            player.sendPacket(new PacketDungeonEntryInfoRsp(player, entry.getPointData(), questDungeons));
         } else {
-            player.sendPacket(new PacketDungeonEntryInfoRsp(entry.getPointData()));
+            player.sendPacket(new PacketDungeonEntryInfoRsp(player, entry.getPointData()));
         }
     }
 
