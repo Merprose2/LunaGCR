@@ -90,6 +90,7 @@ public class GameQuest {
         // different MainQuests)
         this.triggerStateEvents();
 
+        this.getMainQuest().applyRewardIndexActions(this.getQuestData().getBeginExec());
         this.getQuestData()
                 .getBeginExec()
                 .forEach(e -> getOwner().getServer().getQuestSystem().triggerExec(this, e, e.getParam()));
@@ -293,6 +294,8 @@ public class GameQuest {
             this.state = QuestState.QUEST_STATE_FINISHED;
         }
         this.finishTime = Utils.getCurrentSeconds();
+        // The reward selection has to be in place before this step can finish the main quest.
+        this.getMainQuest().applyRewardIndexActions(this.getQuestData().getFinishExec());
 
         // Before the login quest list is sent, this step goes out with it. Sending it twice made
         // the client start its cutscene twice (the first cutscene of a new account).
@@ -364,6 +367,7 @@ public class GameQuest {
     public void fail() {
         this.state = QuestState.QUEST_STATE_FAILED;
         this.finishTime = Utils.getCurrentSeconds();
+        this.getMainQuest().applyRewardIndexActions(this.getQuestData().getFailExec());
 
         // Before the login quest list is sent, this step goes out with it. Sending it twice made
         // the client start its cutscene twice (the first cutscene of a new account).

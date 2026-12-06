@@ -1,12 +1,17 @@
 package emu.grasscutter.server.packet.send;
 
 import emu.grasscutter.data.GameData;
+import emu.grasscutter.game.player.Player;
 import emu.grasscutter.net.packet.*;
 import emu.grasscutter.net.proto.SceneDataNotifyOuterClass.SceneDataNotify;
 
 public class PacketSceneDataNotify extends BasePacket {
 
     public PacketSceneDataNotify(int sceneId) {
+        this(sceneId, null);
+    }
+
+    public PacketSceneDataNotify(int sceneId, Player player) {
         super(PacketOpcodes.SceneDataNotify);
 
         // Generated proto: map_layer_info = 1. This message has no scene_id field, so the scene only
@@ -16,7 +21,9 @@ public class PacketSceneDataNotify extends BasePacket {
         if (sceneId == 3) {
             proto.setMapLayerInfo(
                     MapLayerInfoProto66.build(
-                            GameData.getMapLayerDataMap().keySet(),
+                            player == null
+                                    ? GameData.getMapLayerDataMap().keySet()
+                                    : player.getPlayerProgress().unlockedMapLayerIds(),
                             GameData.getMapLayerFloorDataMap().keySet(),
                             GameData.getMapLayerGroupDataMap().keySet()));
         }

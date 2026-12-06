@@ -20,6 +20,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.*;
 import org.bson.types.ObjectId;
 
@@ -32,6 +33,8 @@ public class GameMainQuest {
     @Getter private Map<Integer, GameQuest> childQuests;
     @Getter private int parentQuestId;
     @Getter private int[] questVars;
+    /** Entry of the reward list a quest chose to grant on finishing; null until one does. */
+    @Getter private Integer rewardIndex;
     @Getter private long[] timeVar;
     @Getter private ParentQuestState state;
     @Getter private boolean isFinished;
@@ -100,6 +103,10 @@ public class GameMainQuest {
                         : new CopyOnWriteArrayList<>(this.questGroupSuites);
     }
 
+    public boolean hasQuestVarSlot(int i) {
+        return i >= 0 && i < this.questVars.length;
+    }
+
     public int getQuestVar(int i) {
         return questVars[i];
     }
@@ -156,6 +163,61 @@ public class GameMainQuest {
                 .sendPacket(new PacketQuestUpdateQuestVarNotify(this.getParentQuestId(), this.questVars));
     }
 
+    // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit bc54fe03
+    /** Chooses the reward list entry granted on finishing: [index] or [index, 0]. */
+    public synchronized boolean updateRewardIndex(String... params) {
+        Integer index = parseRewardIndex(params);
+        if (index == null) return false;
+        if (!index.equals(this.rewardIndex)) {
+            this.rewardIndex = index;
+            this.save();
+        }
+        return true;
+    }
+
+    private Integer parseRewardIndex(String... params) {
+        if (params == null || params.length < 1 || params.length > 2 || params[0] == null) return null;
+        var data = GameData.getMainQuestDataMap().get(this.parentQuestId);
+        if (data == null || data.getRewardIdList() == null) return null;
+        try {
+            int index = Integer.parseInt(params[0].trim());
+            return index >= 0 && index < data.getRewardIdList().length ? index : null;
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
+    }
+
+    /**
+     * Applies the reward selection among {@code actions} before anything that can finish the main
+     * quest runs, so the rewards are not paid out ahead of it.
+     */
+    synchronized void applyRewardIndexActions(List<QuestData.QuestExecParam> actions) {
+        if (actions == null) return;
+        for (var action : actions) {
+            if (action == null || action.getType() != QuestExec.QUEST_EXEC_UPDATE_PARENT_QUEST_REWARD_INDEX) {
+                continue;
+            }
+            if (!this.updateRewardIndex(action.getParam())) {
+                Grasscutter.getLogger()
+                        .warn(
+                                "Invalid reward index for parent quest {}: {}",
+                                this.parentQuestId,
+                                Arrays.toString(action.getParam()));
+            }
+        }
+    }
+
+    /** Whether any step of this main quest has a UPDATE_PARENT_QUEST_REWARD_INDEX exec. */
+    private boolean selectsRewardIndex() {
+        return this.childQuests.values().stream()
+                .map(GameQuest::getQuestData)
+                .filter(Objects::nonNull)
+                .flatMap(q -> Stream.of(q.getBeginExec(), q.getFinishExec(), q.getFailExec()))
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .anyMatch(e -> e != null && e.getType() == QuestExec.QUEST_EXEC_UPDATE_PARENT_QUEST_REWARD_INDEX);
+    }
+
     public GameQuest getChildQuestById(int id) {
         return this.getChildQuests().get(id);
     }
@@ -195,7 +257,15 @@ public class GameMainQuest {
         // Add rewards
         MainQuestData mainQuestData = GameData.getMainQuestDataMap().get(this.getParentQuestId());
         if (mainQuestData.getRewardIdList() != null) {
-            for (int rewardId : mainQuestData.getRewardIdList()) {
+            var rewardIds = mainQuestData.getRewardIdList();
+            // A quest that chose an entry grants that one (a negative id grants nothing). A main quest
+            // whose steps can choose one but did not takes the first entry (AstaPS's default); one
+            // that never chooses keeps granting its whole list.
+            Integer index = this.rewardIndex != null ? this.rewardIndex : this.selectsRewardIndex() ? 0 : null;
+            if (index != null && index < rewardIds.length) {
+                rewardIds = new int[] {rewardIds[index]};
+            }
+            for (int rewardId : rewardIds) {
                 RewardData rewardData = GameData.getRewardDataMap().get(rewardId);
                 if (rewardData == null) {
                     continue;

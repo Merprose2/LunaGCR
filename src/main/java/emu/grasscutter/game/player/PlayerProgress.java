@@ -5,6 +5,8 @@ import emu.grasscutter.Grasscutter;
 import emu.grasscutter.game.quest.*;
 import emu.grasscutter.game.quest.enums.QuestContent;
 import it.unimi.dsi.fastutil.ints.*;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,6 +49,16 @@ public class PlayerProgress {
      */
     private IntArrayList completedDungeons;
 
+    // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 0dd205b8
+    // Replace the snapshot so an asynchronous player save can iterate it safely.
+    @Getter(AccessLevel.NONE)
+    private volatile Map<Integer, DungeonExitPoint> questDungeonExits = Map.of();
+
+    // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit eb71bbf4
+    // A fresh save uses every map layer the server advertises unless a quest locks it.
+    @Getter(AccessLevel.NONE)
+    private volatile Set<Integer> lockedMapLayerIds = Set.of();
+
     // keep track of EXEC_ADD_QUEST_PROGRESS count, will be used in CONTENT_ADD_QUEST_PROGRESS
     // not sure where to put this, this should be saved to DB but not to individual quest, since
     // it will be hard to loop and compare
@@ -87,6 +99,44 @@ public class PlayerProgress {
                 .debug("Dungeon {} has been marked complete for {}.", dungeonId, this.getPlayer().getUid());
     }
 
+    public DungeonExitPoint getQuestDungeonExit(int dungeonId) {
+        var exits = this.questDungeonExits;
+        return exits == null ? null : exits.get(dungeonId);
+    }
+
+    public synchronized boolean setQuestDungeonExit(int dungeonId, int sceneId, int pointId) {
+        var exits = this.questDungeonExits;
+        var previous = exits == null ? null : exits.get(dungeonId);
+        if (previous != null && previous.sceneId == sceneId && previous.pointId == pointId) {
+            return false;
+        }
+
+        var updated = exits == null ? new HashMap<Integer, DungeonExitPoint>() : new HashMap<>(exits);
+        updated.put(dungeonId, new DungeonExitPoint(sceneId, pointId));
+        this.questDungeonExits = updated;
+        return true;
+    }
+
+    public Set<Integer> getLockedMapLayerIds() {
+        var locked = this.lockedMapLayerIds;
+        return locked == null ? Set.of() : Set.copyOf(locked);
+    }
+
+    /** The map layers the player sees unlocked: all of this version's, less the ones a quest locked. */
+    public Set<Integer> unlockedMapLayerIds() {
+        var locked = this.getLockedMapLayerIds();
+        return emu.grasscutter.data.GameData.getMapLayerDataMap().keySet().stream()
+                .filter(id -> !locked.contains(id))
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
+    synchronized boolean setMapLayersUnlocked(Set<Integer> layerIds, boolean unlocked) {
+        var updated = new HashSet<>(this.getLockedMapLayerIds());
+        boolean changed = unlocked ? updated.removeAll(layerIds) : updated.addAll(layerIds);
+        if (changed) this.lockedMapLayerIds = Set.copyOf(updated);
+        return changed;
+    }
+
     public boolean hasPlayerObtainedItemHistorically(int itemId) {
         return itemHistory.containsKey(itemId);
     }
@@ -106,6 +156,16 @@ public class PlayerProgress {
 
     public int resetCurrentProgress(String progressId) {
         return questProgressCountMap.merge(progressId, 0, Integer::min);
+    }
+
+    // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 0dd205b8
+    @Entity(useDiscriminator = false)
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    public static class DungeonExitPoint {
+        private int sceneId;
+        private int pointId;
     }
 
     @Entity

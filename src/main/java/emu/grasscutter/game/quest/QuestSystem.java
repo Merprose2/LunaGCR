@@ -6,6 +6,7 @@ import emu.grasscutter.data.excels.quest.QuestData.*;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.quest.conditions.BaseCondition;
 import emu.grasscutter.game.quest.content.BaseContent;
+import emu.grasscutter.game.quest.enums.QuestExec;
 import emu.grasscutter.game.quest.handlers.QuestExecHandler;
 import emu.grasscutter.server.game.*;
 import it.unimi.dsi.fastutil.ints.*;
@@ -73,7 +74,9 @@ public final class QuestSystem extends BaseGameSystem {
             QuestAcceptCondition condition,
             String paramStr,
             int... params) {
-        BaseCondition handler = condHandlers.get(condition.getType().getValue());
+        // A type the enum does not list is read as null.
+        BaseCondition handler =
+                condition.getType() == null ? null : condHandlers.get(condition.getType().getValue());
 
         if (handler == null || questData == null) {
             Grasscutter.getLogger()
@@ -101,26 +104,29 @@ public final class QuestSystem extends BaseGameSystem {
     }
 
     public void triggerExec(GameQuest quest, QuestExecParam execParam, String... params) {
-        QuestExecHandler handler = execHandlers.get(execParam.getType().getValue());
+        // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 0dd205b8: a type the enum does not
+        // list is read as null and must not abort the exec list it is part of.
+        var type = execParam.getType();
+        QuestExecHandler handler = type == null ? null : execHandlers.get(type.getValue());
 
         if (handler == null || quest.getQuestData() == null) {
             Grasscutter.getLogger()
-                    .debug(
-                            "Could not trigger exec {} at {}",
-                            execParam.getType().getValue(),
-                            quest.getQuestData());
+                    .debug("Could not trigger exec {} at {}", type, quest.getQuestData());
             return;
         }
 
-        QuestManager.eventExecutor.submit(
+        Runnable execute =
                 () -> {
                     if (!handler.execute(quest, execParam, params)) {
                         Grasscutter.getLogger()
-                                .debug(
-                                        "Execute trigger failed for {} at {}.",
-                                        execParam.getType().name(),
-                                        quest.getQuestData());
+                                .debug("Execute trigger failed for {} at {}.", type, quest.getQuestData());
                     }
-                });
+                };
+        // Completing a quest can settle the current dungeon in the same call.
+        if (type == QuestExec.QUEST_EXEC_MODIFY_DUNGEON_EXIT_POINT) {
+            execute.run();
+        } else {
+            QuestManager.eventExecutor.submit(execute);
+        }
     }
 }

@@ -151,6 +151,8 @@ public class Player implements PlayerHook, FieldFetch {
     @Getter private Map<Integer, Integer> gadgetChainLevels = new HashMap<>();
     @Getter private Map<Integer, Integer> openStates;
     @Getter @Setter private Map<Integer, Set<Integer>> unlockedSceneAreas;
+    /** Map area states a quest changed with QUEST_EXEC_CHANGE_MAP_AREA_STATE, by map area id. */
+    private Map<Integer, Boolean> mapAreaStates;
     @Getter @Setter private Map<Integer, Set<Integer>> unlockedScenePoints;
     // Points a quest locked again (scene id -> point ids); unlocking the point clears it.
     private Map<Integer, Set<Integer>> forceLockedScenePoints;
@@ -608,6 +610,11 @@ public class Player implements PlayerHook, FieldFetch {
 
     public Set<Integer> getUnlockedSceneAreas(int sceneId) {
         return this.unlockedSceneAreas.computeIfAbsent(sceneId, i -> new CopyOnWriteArraySet<>());
+    }
+
+    public Map<Integer, Boolean> getMapAreaStates() {
+        if (this.mapAreaStates == null) this.mapAreaStates = new java.util.concurrent.ConcurrentHashMap<>();
+        return this.mapAreaStates;
     }
 
     public Set<Integer> getUnlockedScenePoints(int sceneId) {

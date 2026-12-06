@@ -15,6 +15,7 @@ import emu.grasscutter.data.excels.RewardPreviewData;
 import emu.grasscutter.database.DatabaseHelper;
 import emu.grasscutter.game.inventory.GameItem;
 import emu.grasscutter.game.player.Player;
+import emu.grasscutter.game.quest.enums.QuestCond;
 import emu.grasscutter.game.quest.enums.QuestState;
 import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.props.WatcherTriggerType;
@@ -37,6 +38,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -96,6 +99,9 @@ public class DailyTaskManager {
 
     private List<DailyTask> dailyTasks = new ArrayList<>();
 
+    /** Quest-set variables, keyed "dailyTaskId:varIndex". */
+    private Map<String, Integer> dailyTaskVars = new HashMap<>();
+
     /*
      * 1 = Mondstadt
      *
@@ -132,6 +138,10 @@ public class DailyTaskManager {
     public void setPlayer(Player player) {
         this.player = player;
 
+        if (this.dailyTaskVars == null) {
+            this.dailyTaskVars = new HashMap<>();
+        }
+
         if (this.dailyTasks == null) {
             this.dailyTasks = new ArrayList<>();
         }
@@ -139,6 +149,45 @@ public class DailyTaskManager {
 		if (this.cityId < RANDOM_CITY_ID) {
 			this.cityId = DEFAULT_CITY_ID;
 		}
+    }
+
+    // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 6c69d056
+    private static String dailyTaskVarKey(int taskId, int varIndex) {
+        return taskId + ":" + varIndex;
+    }
+
+    public synchronized int getDailyTaskVar(int taskId, int varIndex) {
+        if (this.dailyTaskVars == null) return 0;
+        return this.dailyTaskVars.getOrDefault(dailyTaskVarKey(taskId, varIndex), 0);
+    }
+
+    public synchronized void setDailyTaskVar(int taskId, int varIndex, int value) {
+        if (this.dailyTaskVars == null) {
+            this.dailyTaskVars = new HashMap<>();
+        }
+        this.dailyTaskVars.put(dailyTaskVarKey(taskId, varIndex), value);
+        if (this.player != null && this.ownerUid > 0) {
+            this.save();
+            // Quests that wait on a variable are checked when it changes.
+            var quests = this.player.getQuestManager();
+            if (quests != null) {
+                quests.queueEvent(QuestCond.QUEST_COND_DAILY_TASK_VAR_EQ, taskId, varIndex, value);
+                quests.queueEvent(QuestCond.QUEST_COND_DAILY_TASK_VAR_GT, taskId, varIndex, value);
+                quests.queueEvent(QuestCond.QUEST_COND_DAILY_TASK_VAR_LT, taskId, varIndex, value);
+            }
+        }
+    }
+
+    public int incDailyTaskVar(int taskId, int varIndex, int delta) {
+        int updated = getDailyTaskVar(taskId, varIndex) + delta;
+        setDailyTaskVar(taskId, varIndex, updated);
+        return updated;
+    }
+
+    public int decDailyTaskVar(int taskId, int varIndex, int delta) {
+        int updated = getDailyTaskVar(taskId, varIndex) - delta;
+        setDailyTaskVar(taskId, varIndex, updated);
+        return updated;
     }
 
 	public void onPlayerLogin() {
@@ -281,6 +330,11 @@ public class DailyTaskManager {
 			int generationDate) {
 		if (this.player == null) {
 			return 0;
+		}
+
+		// The variables belong to the commissions of the set being replaced.
+		if (this.dailyTaskVars != null) {
+			this.dailyTaskVars.clear();
 		}
 
 		Set<Integer> previousGroupIds =

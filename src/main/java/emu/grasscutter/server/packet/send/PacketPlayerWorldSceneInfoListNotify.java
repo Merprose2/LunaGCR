@@ -41,7 +41,7 @@ public class PacketPlayerWorldSceneInfoListNotify extends BasePacket {
             // Big world map-layer unlock data.
             // Use REL6.6 unknown-field layout instead of the stale generated MapLayerInfo setters.
             if (scene == 3) {
-                var layerIds = GameData.getMapLayerDataMap().keySet();
+                var layerIds = player.getPlayerProgress().unlockedMapLayerIds();
                 var floorIds = GameData.getMapLayerFloorDataMap().keySet();
                 var groupIds = GameData.getMapLayerGroupDataMap().keySet();
 
