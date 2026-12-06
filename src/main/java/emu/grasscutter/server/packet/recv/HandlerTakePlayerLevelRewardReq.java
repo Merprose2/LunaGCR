@@ -18,8 +18,10 @@ public class HandlerTakePlayerLevelRewardReq extends PacketHandler {
         synchronized (player) {
             var levelData = GameData.getPlayerLevelDataMap().get(level);
             Set<Integer> rewardedLevels = player.getRewardedLevels();
-            if (!player.getProgressManager().hasCompletedGuildIntroduction()
-                    || levelData == null || level > player.getLevel() || rewardedLevels.contains(level)) {
+            // Like the official server: the reward must exist, be reached and not taken yet.
+            // (No quest check here: Katheryne herself stays closed until the Guild introduction.)
+            if (levelData == null || levelData.getRewardId() <= 0 || level > player.getLevel()
+                    || rewardedLevels.contains(level)) {
                 session.send(new PacketTakePlayerLevelRewardRsp(level, 0));
                 return;
             }
