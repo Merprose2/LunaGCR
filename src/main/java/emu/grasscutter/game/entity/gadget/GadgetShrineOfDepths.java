@@ -61,7 +61,12 @@ public final class GadgetShrineOfDepths extends GadgetContent {
         var scene = gate.getScene();
         var group = scene.getScriptManager().getGroupInstanceById(gate.getGroupId());
         gate.updateState(ScriptGadgetState.GearStart);
-        if (group == null) return;
+        if (group == null) {
+            // Without the group's saved state the gate still has to go, or the client plays the
+            // opening animation and the barrier stays up.
+            scene.removeEntity(gate, VisionType.VisionType_VISION_REMOVE);
+            return;
+        }
 
         for (var placement : group.getLuaGroup().gadgets.values()) {
             if (!isShrineChest(placement) || placement.pos.computeDistance(gate.getPosition()) > 4) continue;
