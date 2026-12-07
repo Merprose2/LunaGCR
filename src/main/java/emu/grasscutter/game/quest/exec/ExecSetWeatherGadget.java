@@ -89,9 +89,9 @@ public final class ExecSetWeatherGadget extends QuestExecHandler {
         if (next == current) return true;
 
         if (next == 0) {
-            player.setWeather(0, ClimateType.CLIMATE_SUNNY);
+            player.setPersistentWeather(0, ClimateType.CLIMATE_SUNNY);
         } else {
-            player.setWeather(next);
+            player.setPersistentWeather(next, ClimateType.CLIMATE_NONE);
         }
         Grasscutter.getLogger()
                 .debug(

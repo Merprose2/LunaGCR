@@ -1791,7 +1791,7 @@ public class ScriptLib {
 
 		logger.debug("[LUA] Call SetWeatherAreaState with {} {}", weatherId, climateType);
 		this.getSceneScriptManager().getScene().getPlayers()
-				.forEach(p -> p.setWeather(weatherId, ClimateType.getTypeByValue(climateType)));
+				.forEach(p -> p.setPersistentWeather(weatherId, ClimateType.getTypeByValue(climateType)));
 		return 0;
 	}
 

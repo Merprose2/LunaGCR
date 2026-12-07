@@ -31,6 +31,7 @@ public class HandlerSceneInitFinishReq extends PacketHandler {
         session.send(new PacketPlayerGameTimeNotify(player));
         session.send(new PacketPlayerEnterSceneInfoNotify(player));
 
+        player.restorePersistentWeather();
         session.send(new PacketSceneAreaWeatherNotify(player));
         session.send(new PacketScenePlayerInfoNotify(world));
         // In multiplayer, every player's avatars must be known to all peers as live team entities.

@@ -169,6 +169,9 @@ public class Player implements PlayerHook, FieldFetch {
     @Transient @Getter @Setter private boolean hasSentInitPacketInHome;
     @Transient private Scene scene;
     @Transient @Getter private int weatherId = 0;
+    /** Weather area last set by a quest or scene script; survives relog and restart. */
+    @Getter private int persistentWeatherId = 0;
+    @Getter private ClimateType persistentClimate = ClimateType.CLIMATE_SUNNY;
     @Transient @Getter private ClimateType climate = ClimateType.CLIMATE_SUNNY;
     @Transient @Getter private int areaId = 0;
     @Transient @Getter private AreaType areaType = AreaType.NONE;
@@ -501,6 +504,24 @@ public class Player implements PlayerHook, FieldFetch {
         this.weatherId = weatherId;
         this.climate = climate;
         this.session.send(new PacketSceneAreaWeatherNotify(this));
+    }
+
+    /**
+     * Sets weather the way a quest or scene script does, and remembers it so the area keeps its
+     * state across relog and server restart. Server-side per-scene defaults use setWeather().
+     */
+    public synchronized void setPersistentWeather(int weatherId, ClimateType climate) {
+        this.setWeather(weatherId, climate);
+        this.persistentWeatherId = this.weatherId;
+        this.persistentClimate = this.climate;
+    }
+
+    /** Restores the remembered quest/script weather after login, before the weather packet. */
+    public synchronized void restorePersistentWeather() {
+        if (this.weatherId == 0 && this.persistentWeatherId != 0) {
+            this.weatherId = this.persistentWeatherId;
+            this.climate = this.persistentClimate;
+        }
     }
 
     public void setArea(int areaId, AreaType areaType) {
