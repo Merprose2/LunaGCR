@@ -1996,20 +1996,47 @@ public class Scene {
             return null;
         }
         var group = challenge.getGroup();
-        boolean stale =
+        boolean owned = group != null && this.blossomManager.ownsChallenge(challenge);
+        boolean unloaded =
                 group == null
-                        || (!this.blossomManager.ownsChallenge(challenge)
-                                && this.loadedGroups.stream().noneMatch(g -> g.id == group.id));
-        if (!stale) {
+                        || (!owned && this.loadedGroups.stream().noneMatch(g -> g.id == group.id));
+        // Story groups of the old regions are loaded by their quest and never unloaded by distance,
+        // so a fight the player walked or teleported away from would stay "running" forever.
+        boolean abandoned = !unloaded && !owned && this.isChallengeAreaAbandoned(group);
+        if (!unloaded && !abandoned) {
             return challenge;
         }
         Grasscutter.getLogger()
                 .info(
-                        "Ending leftover challenge {} of group {}: its group is no longer loaded.",
+                        "Ending leftover challenge {} of group {}: {}.",
                         challenge.getChallengeId(),
-                        group == null ? 0 : group.id);
+                        group == null ? 0 : group.id,
+                        unloaded ? "its group is no longer loaded" : "every player has left its area");
         this.stopChallenge();
         return null;
+    }
+
+    /**
+     * True when none of the group's configured monsters, gadgets and regions is within the load range
+     * of any player, which is where an official group would have been unloaded (and its challenge
+     * ended). Uses the script positions, not live entities, which are gone once their group is far.
+     */
+    private boolean isChallengeAreaAbandoned(SceneGroup group) {
+        if (this.players.isEmpty()) return false;
+        float range = Grasscutter.getConfig().server.game.loadEntitiesForPlayerRange;
+        var positions = new ArrayList<Position>();
+        if (group.monsters != null) group.monsters.values().forEach(m -> positions.add(m.pos));
+        if (group.gadgets != null) group.gadgets.values().forEach(g -> positions.add(g.pos));
+        if (group.regions != null) group.regions.values().forEach(r -> positions.add(r.pos));
+        boolean any = false;
+        for (var position : positions) {
+            if (position == null) continue;
+            any = true;
+            for (var player : this.players) {
+                if (distance2d(player.getPosition(), position) <= range) return false;
+            }
+        }
+        return any;
     }
 
     /** Ends the running challenge as failed and clears it. Returns false if none was running. */
