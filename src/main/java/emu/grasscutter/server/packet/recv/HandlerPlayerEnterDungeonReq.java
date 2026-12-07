@@ -19,7 +19,10 @@ public class HandlerPlayerEnterDungeonReq extends PacketHandler {
                 data != null
                         && (data.getType() != DungeonType.DUNGEON_DAILY_FIGHT
                                 || player.getLevel() >= data.getLimitLevel());
+        // Weekday domains that are not open today are refused (unless allDailyDomainsOpen is set).
+        boolean openToday = !emu.grasscutter.game.dungeons.DungeonSystem.isClosedToday(req.getDungeonId());
         boolean success = rankAllowed
+                && openToday
                 && session.getServer().getDungeonSystem()
                         .enterDungeon(player, req.getPointId(), req.getDungeonId(), true);
         player.sendPacket(new PacketPlayerEnterDungeonRsp(req.getPointId(), req.getDungeonId(), success));

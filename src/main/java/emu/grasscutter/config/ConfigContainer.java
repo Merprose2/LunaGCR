@@ -309,7 +309,11 @@ public class ConfigContainer {
         public boolean energyUsage = true;
         public boolean fishhookTeleport = true;
         public boolean trialCostumes = false;
-        /** Keep every weekday domain (talent books, weapon materials) open on every day. */
+        /**
+         * Keep every weekday domain (talent books, weapon materials) open on every day: the domain
+         * entrances list all rotations and entering any of them is allowed. Off = the official
+         * schedule (only today's rotation can be entered).
+         */
         public boolean allDailyDomainsOpen = false;
 
         @SerializedName(value = "questing", alternate = "questOptions")

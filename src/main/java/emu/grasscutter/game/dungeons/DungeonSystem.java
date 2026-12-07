@@ -89,6 +89,31 @@ public final class DungeonSystem extends BaseGameSystem {
         return handler.execute(condition, params);
     }
 
+    /**
+     * Whether a weekday-rotation domain (talent books, weapon materials) is closed today. A domain
+     * that appears in no weekday rotation is never closed. With the allDailyDomainsOpen option every
+     * rotation domain counts as open.
+     */
+    public static boolean isClosedToday(int dungeonId) {
+        if (emu.grasscutter.config.Configuration.GAME_OPTIONS.allDailyDomainsOpen) return false;
+        int day = Grasscutter.getCurrentDayOfWeek();
+        boolean inRotation = false;
+        for (var rotation : GameData.getDailyDungeonDataMap().values()) {
+            boolean listed = false;
+            for (int d = java.util.Calendar.SUNDAY; d <= java.util.Calendar.SATURDAY; d++) {
+                int[] ids = rotation.getDungeonsByDay(d);
+                if (ids == null) continue;
+                for (int id : ids) {
+                    if (id != dungeonId) continue;
+                    listed = true;
+                    if (d == day) return false;
+                }
+            }
+            inRotation |= listed;
+        }
+        return inRotation;
+    }
+
     public boolean enterDungeon(Player player, int pointId, int dungeonId, boolean savePrevious) {
         return enterDungeon(player, pointId, dungeonId, savePrevious, basicDungeonSettleObserver);
     }
