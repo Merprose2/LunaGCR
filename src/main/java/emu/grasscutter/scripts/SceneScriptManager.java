@@ -278,6 +278,10 @@ public class SceneScriptManager {
     private static final int BOREAS_QUEST_FIGHT = 45405;
     private static final int BOREAS_QUEST_EPILOGUE = 45406;
 
+    private static final int CRYO_HYPOSTASIS_GROUP = 133008657;
+    private static final int CRYO_HYPOSTASIS_HEATERS_GROUP = 133008658;
+    private static final int CRYO_HYPOSTASIS_UNLOCK_QUEST = 7014403;
+
     public void refreshGroup(SceneGroupInstance groupInstance) {
         if (groupInstance == null || groupInstance.getLuaGroup().suites == null) {
             return;
@@ -287,6 +291,23 @@ public class SceneScriptManager {
         refreshGroup(
                 groupInstance, groupInstance.getActiveSuiteId(), false); // Refresh the last group triggers
         // }
+    }
+
+    public int getGroupLoadSuite(SceneGroupInstance groupInstance) {
+        var group = groupInstance.getLuaGroup();
+        if (group.id == CRYO_HYPOSTASIS_GROUP || group.id == CRYO_HYPOSTASIS_HEATERS_GROUP) {
+            // The quest start event only reaches loaded groups. Use the host's quest to restore
+            // the arena on arrival and keep it open after the first fight completes the quest.
+            var host = scene.getHost();
+            var quest =
+                    host == null ? null : host.getQuestManager().getQuestById(CRYO_HYPOSTASIS_UNLOCK_QUEST);
+            if (quest != null
+                    && (quest.getState() == QuestState.QUEST_STATE_UNFINISHED
+                            || quest.getState() == QuestState.QUEST_STATE_FINISHED)) {
+                return group.init_config.end_suite;
+            }
+        }
+        return getFinishedSuite(groupInstance);
     }
 
     /**

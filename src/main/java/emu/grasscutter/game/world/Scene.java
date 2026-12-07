@@ -2370,7 +2370,7 @@ public class Scene {
             } else {
                 this.getScriptManager()
                         .refreshGroup(
-                                groupInstance, this.scriptManager.getFinishedSuite(groupInstance), false);
+                                groupInstance, this.scriptManager.getGroupLoadSuite(groupInstance), false);
             }
 
             this.loadedGroups.add(group);
