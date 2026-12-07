@@ -229,6 +229,16 @@ public class DailyTaskManager {
 
 		this.player.sendPacket(
 				new PacketDailyTaskDataNotify(this.player));
+		// Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commits 24e8cb44 and b0b793ca:
+		// reusing today's stored set means nothing regenerates it, so nothing announces the board
+		// to this client either, and the Commissions tab is lost after a relog. Announce the stored
+		// board to this player only; do not save, reroll or broadcast. A failed generation leaves
+		// the previous day's tasks in place and those must not be advertised.
+		if (this.lastGenerationDate == getCurrentDateKey()
+				&& this.dailyTasks.size() == DAILY_TASK_COUNT
+				&& !this.getUnlockedCityIds().isEmpty()) {
+			this.player.sendPacket(new PacketWorldOwnerDailyTaskNotify(this.player));
+		}
         this.player.sendPacket(new PacketDailyTaskUnlockedCitiesNotify(this.getUnlockedCityIds()));
         if (this.cityId != RANDOM_CITY_ID) {
             this.player.sendPacket(new PacketDailyTaskFilterCityRsp(Retcode.RET_SUCC, this.cityId));
@@ -1755,8 +1765,11 @@ public class DailyTaskManager {
 				.count();
 	}
 
+	/** Time source for the 4 AM day boundary; only the server simulation replaces it. */
+	static java.time.Clock clock = java.time.Clock.systemDefaultZone();
+
 	private static int getCurrentDateKey() {
-		return getDateKey(LocalDateTime.now());
+		return getDateKey(LocalDateTime.now(clock));
 	}
 
 	static int getDateKey(LocalDateTime serverTime) {
