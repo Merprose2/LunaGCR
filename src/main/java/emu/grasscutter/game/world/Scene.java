@@ -2548,6 +2548,10 @@ public class Scene {
                         return;
                     }
 
+                    // A puzzle that already reached its end suite stays there; replaying the suite the quest
+                    // recorded would put it back (the Frostbearing Tree would be frozen again at every login).
+                    if (scriptManager.getFinishedSuite(groupInstance) != 0) return;
+
                     scriptManager.refreshGroup(groupInstance, i.getSuite(), false);
                 });
     }
