@@ -15,6 +15,7 @@ import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import emu.grasscutter.server.event.player.PlayerCompleteAchievementEvent;
 import emu.grasscutter.server.packet.send.*;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntSupplier;
 import javax.annotation.Nullable;
@@ -35,16 +36,49 @@ public class Achievements {
     private Map<Integer, Achievement> achievementList;
     @Getter private int finishedAchievementNum;
     private List<Integer> takenGoalRewardIdList;
+    /** Stand-in for a stored document that could not be read; it is never written to the database. */
+    @Transient @Getter private boolean readOnly;
+    @Transient private boolean readOnlyWarned;
+
+    private static final Set<Integer> UNREADABLE_LOGGED = ConcurrentHashMap.newKeySet();
 
     public static Achievements getByPlayer(Player player) {
-        var achievements =
-                player.getAchievements() == null
-                        ? DatabaseHelper.getAchievementData(player.getUid())
-                        : player.getAchievements();
+        if (player.getAchievements() != null) {
+            return player.getAchievements();
+        }
+
+        Achievements achievements;
+        try {
+            achievements = DatabaseHelper.getAchievementData(player.getUid());
+        } catch (RuntimeException e) {
+            // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 75c773b4
+            // Keep the stored document as it is and let the player in with an empty, unsaved record.
+            if (UNREADABLE_LOGGED.add(player.getUid())) {
+                Grasscutter.getLogger()
+                        .error(
+                                "Could not read the saved achievements of uid {} ({}). The stored data is left "
+                                        + "untouched; this session uses an empty record that is not saved.",
+                                player.getUid(),
+                                e.toString(),
+                                e);
+            }
+            return unreadable(player.getUid());
+        }
         if (achievements == null) {
             achievements = create(player.getUid());
         }
         return achievements;
+    }
+
+    /** An empty in-memory record that never reaches the database. */
+    public static Achievements unreadable(int uid) {
+        return Achievements.of()
+                .uid(uid)
+                .achievementList(init())
+                .finishedAchievementNum(0)
+                .takenGoalRewardIdList(Lists.newArrayList())
+                .readOnly(true)
+                .build();
     }
 
     public static Achievements create(int uid) {
@@ -371,6 +405,17 @@ public class Achievements {
     }
 
     public void save() {
+        if (this.readOnly) {
+            if (!this.readOnlyWarned) {
+                this.readOnlyWarned = true;
+                Grasscutter.getLogger()
+                        .warn(
+                                "Achievements of uid {} could not be read at login, so progress made this "
+                                        + "session is not saved.",
+                                this.uid);
+            }
+            return;
+        }
         DatabaseHelper.saveAchievementData(this);
     }
 

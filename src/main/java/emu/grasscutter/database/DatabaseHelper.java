@@ -780,18 +780,16 @@ public final class DatabaseHelper {
         DatabaseHelper.saveGameAsync(musicGameBeatmap);
     }
 
+    /**
+     * Only an absent document means a new player. A read or decoding failure is thrown to the caller
+     * and the stored document is never touched, so saved progress and reward history are not lost.
+     */
+    // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 75c773b4
     @Nullable public static Achievements getAchievementData(int uid) {
-        try {
-            return DatabaseManager.getGameDatastore()
-                    .find(Achievements.class)
-                    .filter(Filters.and(Filters.eq("uid", uid)))
-                    .first();
-        } catch (IllegalArgumentException e) {
-            Grasscutter.getLogger()
-                    .debug("Error occurred while getting uid " + uid + "'s achievement data", e);
-            DatabaseManager.getGameDatabase().getCollection("achievements").deleteMany(eq("uid", uid));
-            return null;
-        }
+        return DatabaseManager.getGameDatastore()
+                .find(Achievements.class)
+                .filter(Filters.and(Filters.eq("uid", uid)))
+                .first();
     }
 
     public static void saveAchievementData(Achievements achievements) {

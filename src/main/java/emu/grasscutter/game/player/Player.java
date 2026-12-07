@@ -1686,7 +1686,8 @@ public class Player implements PlayerHook, FieldFetch {
         }
 
         var runner = Grasscutter.getThreadPool();
-        runner.submit(() -> this.achievements = Achievements.getByPlayer(this));
+        // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 75c773b4
+        var achievementsLoad = runner.submit(() -> this.achievements = Achievements.getByPlayer(this));
 
         runner.submit(this.getAvatars()::loadFromDatabase);
         runner.submit(this.getInventory()::loadFromDatabase);
@@ -1699,6 +1700,16 @@ public class Player implements PlayerHook, FieldFetch {
         this.getQuestManager().loadFromDatabase();
 
         Utils.waitFor(() -> this.getAvatars().isLoaded() && this.getInventory().isLoaded());
+        // Login uses the achievements right after loading, so wait for them to finish.
+        try {
+            achievementsLoad.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException e) {
+            Grasscutter.getLogger()
+                    .error("Could not load the achievements of uid {}", this.getUid(), e.getCause());
+            this.achievements = Achievements.unreadable(this.getUid());
+        }
 
 		this.loadDailyTaskManager();
 
