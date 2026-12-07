@@ -101,7 +101,7 @@ public final class AchievementTriggers {
         for (var data : list) {
             if (achievements.isFinished(data.getId())) continue;
             var params = data.getTriggerConfig().getParamList();
-            if (!marked.equals(ids(param(params, 0)))) continue;
+            if (!marks(param(params, 0)).contains(marked)) continue;
             // Region goals (e.g. Seelies of one region) only count where the player is.
             var region = param(params, 1);
             var areas = param(params, 2);
@@ -115,6 +115,20 @@ public final class AchievementTriggers {
             }
             achievements.addProgress(data.getId(), 1);
         }
+    }
+
+    /**
+     * The marks an achievement listens to: "action,stage,value" triples, several of them separated
+     * by semicolons (one achievement can count three different scripted marks).
+     */
+    static List<List<Integer>> marks(String list) {
+        var out = new ArrayList<List<Integer>>();
+        if (list == null || list.isBlank()) return out;
+        for (var triple : list.split(";")) {
+            var parts = ids(triple);
+            if (!parts.isEmpty()) out.add(parts);
+        }
+        return out;
     }
 
     /** Goals that follow the player's state: re-evaluated on login and whenever it changes. */

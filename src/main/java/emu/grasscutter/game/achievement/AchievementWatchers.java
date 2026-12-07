@@ -18,6 +18,14 @@ import java.util.List;
  * watcher; the client then reports progress for the ones it tracks with WatcherEvent*Notify.
  */
 public final class AchievementWatchers {
+    /** Achievements that keep the best single value (a record), not a running total. */
+    private static final java.util.Set<WatcherTriggerType> BEST_VALUE_TYPES =
+            java.util.EnumSet.of(
+                    WatcherTriggerType.TRIGGER_MAX_CRITICAL_DAMAGE,
+                    WatcherTriggerType.TRIGGER_MAX_DASH_TIME,
+                    WatcherTriggerType.TRIGGER_MAX_FLY_TIME,
+                    WatcherTriggerType.TRIGGER_MAX_FLY_MAP_DISTANCE);
+
     private AchievementWatchers() {}
 
     /** Watcher ids for every achievement the player has not finished yet. */
@@ -68,7 +76,13 @@ public final class AchievementWatchers {
             if (data.getTriggerConfig().getTriggerType() != type) continue;
             if (achievements.isFinished(data.getId())) continue;
             if (!paramsMatch(data.getTriggerConfig().getParamList(), params)) continue;
-            achievements.addProgress(data.getId(), Math.max(1, addProgress));
+            if (BEST_VALUE_TYPES.contains(type)) {
+                // Adapted from AstaPS (MeChen618/AstaPS, GPL-3.0), commit d0304231 (triggerMax):
+                // "highest X so far" achievements keep the best value instead of adding up hits.
+                achievements.raiseProgress(data.getId(), addProgress);
+            } else {
+                achievements.addProgress(data.getId(), Math.max(1, addProgress));
+            }
         }
     }
 
