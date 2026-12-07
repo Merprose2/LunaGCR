@@ -35,7 +35,7 @@ public final class WireRemap {
 
     static {
         // server field, client field
-        send(PacketOpcodes.SceneDataNotify, 1, 9, 8, 1, 12, 7); // map_layer_info, scene_tag_id_list, level_config_name_list
+        send(PacketOpcodes.SceneDataNotify, 1, 9, 8, 1, 12, 7, 16000, 0); // map_layer_info, scene_tag_id_list, level_config_name_list
         send(PacketOpcodes.ChapterStateNotify, 8, 6, 14, 10); // chapter_id, chapter_state
         send(PacketOpcodes.ActivityInfoNotify, 10, 14); // activity_info
         // ActivityScheduleInfoNotify is not remapped here: its nested entries also changed numbers,
@@ -51,13 +51,30 @@ public final class WireRemap {
         send(PacketOpcodes.TakeAchievementRewardRsp, 1, 5, 9, 12, 10, 13); // retcode, id_list, item_list
         send(PacketOpcodes.TakeAchievementGoalRewardRsp, 4, 3, 13, 6, 5, 12);
         send(PacketOpcodes.DungeonWayPointActivateRsp, 8, 9, 5, 13); // way_point_id, retcode
-        // retcode, avatar_guid, combine_count, combine_id, result list, cost list
-        send(PacketOpcodes.CombineRsp, 14, 9, 4, 10, 8, 1, 5, 11, 6, 4, 15, 13);
+        // ItemParam placeholder fields are ambiguous; leave all unnamed lists unmapped.
+        // retcode, avatar_guid, combine_count, combine_id, cost_item_list
+        send(PacketOpcodes.CombineRsp, 14, 9, 4, 10, 8, 1, 5, 11, 6, 4, 15, 13); // result_item_list 6->4 kept: crafting results verified in game
+        send(PacketOpcodes.MapAreaChangeNotify, 1, 2); // map_area_info_list
         send(PacketOpcodes.HomeKickPlayerRsp, 3, 4, 13, 8, 2, 12); // target_uid, retcode, is_kick_all
         send(PacketOpcodes.GetProfilePictureDataRsp, 11, 10, 4, 11); // retcode, special list
         send(PacketOpcodes.WidgetCoolDownNotify, 7, 10); // normal cool-down list
         send(PacketOpcodes.BuyBattlePassLevelRsp, BuyBattlePassLevelRsp.RETCODE_FIELD_NUMBER, 1);
+        // ChapterStateNotify's two requirement messages cannot be paired with the two
+        // differently named 7.0 types by type alone. Keep them unmapped.
         // client field, server field
+        recv(PacketOpcodes.AskAddFriendReq, 1, 9); // target_uid
+        // The int32 placeholder lists are ambiguous. ObstacleInfo also needs a nested fix.
+        recv(PacketOpcodes.ObstacleModifyNotify, 1, 6, 9, 4, 14, 2);
+        // ENFIHPOEKEO is the only int32 field; the uint32 placeholders are ambiguous.
+        recv(PacketOpcodes.PathfindingEnterSceneReq, 4, 12, 7, 1, 11, 16000, 13, 8);
+        recv(PacketOpcodes.TowerAllDataReq, 2, 10); // is_interact
+        recv(PacketOpcodes.TakeMaterialDeleteReturnReq, 10, 4); // type
+        // AiThreatInfo's nested ai_threat_map is not remapped here.
+        recv(PacketOpcodes.EvtAiSyncCombatThreatInfoNotify, 2, 15);
+        // The two uint32 placeholders cannot be distinguished by type.
+        recv(PacketOpcodes.ToTheMoonEnterSceneReq, 3, 1, 11, 4);
+        recv(PacketOpcodes.PullRecentChatReq, 12, 2, 15, 8);
+        recv(PacketOpcodes.ExitTransPointRegionNotify, 2, 9, 13, 8);
         recv(PacketOpcodes.BuyBattlePassLevelReq, 9, BuyBattlePassLevelReq.BUY_LEVEL_FIELD_NUMBER);
         recv(PacketOpcodes.SetWidgetSlotReq, 6, 5, 13, 14); // op, tag_list
         recv(PacketOpcodes.McoinExchangeHcoinReq, 8, 2, 14, 6); // hcoin, mcoin_cost (equal on 1:1)
