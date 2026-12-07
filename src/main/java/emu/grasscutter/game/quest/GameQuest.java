@@ -69,6 +69,21 @@ public class GameQuest {
         this.getTriggerData().keySet().forEach(name -> this.getTriggers().put(name, false));
         this.registerTriggerRegions();
 
+        // A step that locks or unlocks the party (the stealth sections) changes the party before
+        // the client is told the step began. Run later on the quest thread, the party swap landed
+        // at a random moment inside the step's cutscene.
+        var partyExecs = new HashSet<QuestData.QuestExecParam>();
+        for (var exec : this.getQuestData().getBeginExec()) {
+            var execType = exec.getType();
+            if (execType == QuestExec.QUEST_EXEC_LOCK_AVATAR_TEAM) {
+                this.getOwner().getTeamManager().lockToMainCharacter();
+                partyExecs.add(exec);
+            } else if (execType == QuestExec.QUEST_EXEC_UNLOCK_AVATAR_TEAM) {
+                this.getOwner().getTeamManager().unlockQuestTeam();
+                partyExecs.add(exec);
+            }
+        }
+
         // Before the login quest list is sent, this step goes out with it. Sending it twice made
         // the client start its cutscene twice (the first cutscene of a new account).
         if (this.getOwner().isQuestListSent()) {
@@ -91,8 +106,8 @@ public class GameQuest {
         this.triggerStateEvents();
 
         this.getMainQuest().applyRewardIndexActions(this.getQuestData().getBeginExec());
-        this.getQuestData()
-                .getBeginExec()
+        this.getQuestData().getBeginExec().stream()
+                .filter(e -> !partyExecs.contains(e))
                 .forEach(e -> getOwner().getServer().getQuestSystem().triggerExec(this, e, e.getParam()));
         if (this.subQuestId == 1100516) {
             this.getOwner().getCookingManager().grantJadeParcelsQuestRecipe();
