@@ -64,6 +64,9 @@ public final class GachaHandler implements Router {
                         .replace("{{TITLE}}", translate(locale, "gacha.records.title"))
                         .replace("{{DATE}}", translate(locale, "gacha.records.date"))
                         .replace("{{ITEM}}", translate(locale, "gacha.records.item"))
+                        .replace("{{TYPE}}", translate(locale, "gacha.records.type"))
+                        .replace("{{CHARACTER}}", translate(locale, "gacha.records.character"))
+                        .replace("{{WEAPON}}", translate(locale, "gacha.records.weapon"))
                         .replace("{{LANGUAGE}}", Utils.getLanguageCode(account.getLocale()));
         ctx.contentType(ContentType.TEXT_HTML);
         ctx.result(template);

@@ -612,6 +612,16 @@ public final class DatabaseHelper {
                 .first();
     }
 
+    /** Both Character Event Wish banners (301 and 400) share one history, as in the official game. */
+    private static List<Integer> historyTypes(int gachaType) {
+        return gachaType == 301 || gachaType == 400 ? List.of(301, 400) : List.of(gachaType);
+    }
+
+    /** Wish history only goes back six months, as in the official game. */
+    private static java.util.Date historyCutoff() {
+        return java.util.Date.from(java.time.Instant.now().minus(java.time.Duration.ofDays(183)));
+    }
+
     public static List<GachaRecord> getGachaRecords(int ownerId, int page, int gachaType) {
         return getGachaRecords(ownerId, page, gachaType, 10);
     }
@@ -620,7 +630,10 @@ public final class DatabaseHelper {
             int ownerId, int page, int gachaType, int pageSize) {
         return DatabaseManager.getGameDatastore()
                 .find(GachaRecord.class)
-                .filter(Filters.eq("ownerId", ownerId), Filters.eq("gachaType", gachaType))
+                .filter(
+                        Filters.eq("ownerId", ownerId),
+                        Filters.in("gachaType", historyTypes(gachaType)),
+                        Filters.gte("transactionDate", historyCutoff()))
                 .iterator(
                         new FindOptions()
                                 .sort(Sort.descending("transactionDate"), Sort.descending("_id"))
@@ -637,7 +650,10 @@ public final class DatabaseHelper {
         long count =
                 DatabaseManager.getGameDatastore()
                         .find(GachaRecord.class)
-                        .filter(Filters.eq("ownerId", ownerId), Filters.eq("gachaType", gachaType))
+                        .filter(
+                                Filters.eq("ownerId", ownerId),
+                                Filters.in("gachaType", historyTypes(gachaType)),
+                                Filters.gte("transactionDate", historyCutoff()))
                         .count();
         return count / pageSize + (count % pageSize > 0 ? 1 : 0);
     }

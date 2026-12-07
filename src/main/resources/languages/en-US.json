@@ -516,7 +516,10 @@
     "records": {
       "title": "Gacha Records",
       "date": "Date",
-      "item": "Item"
+      "item": "Item",
+      "type": "Item Type",
+      "character": "Character",
+      "weapon": "Weapon"
     }
   },
   "documentation": {

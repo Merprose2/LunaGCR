@@ -83,6 +83,7 @@
             <thead>
             <tr>
                 <th scope="col">{{DATE}}</th>
+                <th scope="col">{{TYPE}}</th>
                 <th scope="col">{{ITEM}}</th>
             </tr>
             </thead>
@@ -137,7 +138,7 @@
         records.forEach(element => {
             var e = document.createElement("tr");
 
-            e.innerHTML = "<td>" + (new Date(element.time).toLocaleString(lang)) + "</td><td>" + itemMapper(element.item) + "</td>";
+            e.innerHTML = "<td>" + (new Date(element.time).toLocaleString(lang)) + "</td><td>" + (element.item >= 10000000 && element.item < 11000000 ? "{{CHARACTER}}" : "{{WEAPON}}") + "</td><td>" + itemMapper(element.item) + "</td>";
             container.appendChild(e);
         });
 
