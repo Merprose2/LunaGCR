@@ -55,6 +55,7 @@ public final class WireRemap {
         // retcode, avatar_guid, combine_count, combine_id, cost_item_list
         send(PacketOpcodes.CombineRsp, 14, 9, 4, 10, 8, 1, 5, 11, 6, 4, 15, 13); // result_item_list 6->4 kept: crafting results verified in game
         send(PacketOpcodes.MapAreaChangeNotify, 1, 2); // map_area_info_list
+        send(PacketOpcodes.ViewCodexRsp, 6, 11, 9, 10, 7, 12); // retcode, type_data_list, recent_viewed_pushtips_list
         send(PacketOpcodes.HomeKickPlayerRsp, 3, 4, 13, 8, 2, 12); // target_uid, retcode, is_kick_all
         send(PacketOpcodes.GetProfilePictureDataRsp, 11, 10, 4, 11); // retcode, special list
         send(PacketOpcodes.WidgetCoolDownNotify, 7, 10); // normal cool-down list
