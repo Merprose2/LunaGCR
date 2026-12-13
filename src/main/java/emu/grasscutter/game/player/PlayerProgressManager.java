@@ -209,6 +209,15 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
             if (sendNotify) {
                 player.getSession().send(new PacketOpenStateChangeNotify(openState, value));
             }
+
+            // Ley line outcrops appear on the map and in the world as soon as they unlock
+            if (sendNotify && openState == 53 && value != 0 && this.player.getScene() != null) {
+                try {
+                    this.player.getScene().getBlossomManager().onUnlocked();
+                } catch (RuntimeException e) {
+                    Grasscutter.getLogger().warn("Could not show ley line outcrops after unlock", e);
+                }
+            }
         }
     }
 

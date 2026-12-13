@@ -169,7 +169,25 @@ public class BlossomManager {
             return true;
         }
 
-        return camp.sectionId() == sections.getInt(currentBlossomDay() % sections.size());
+        // Both outcrop types rotate on their own: a section that only holds one type must not
+        // leave the city without the other, so only sections that have this type take turns.
+        var withType = new IntArrayList();
+        var allCamps = getCamps(CAMP_SCENE_ID);
+        for (int sectionId : sections) {
+            for (var other : allCamps) {
+                if (other.cityId() == camp.cityId()
+                        && other.sectionId() == sectionId
+                        && other.type() == camp.type()) {
+                    withType.add(sectionId);
+                    break;
+                }
+            }
+        }
+        if (withType.isEmpty()) {
+            return camp.sectionId() == sections.getInt(currentBlossomDay() % sections.size());
+        }
+
+        return camp.sectionId() == withType.getInt(currentBlossomDay() % withType.size());
     }
 
     /** Marker for a camp that has no entry in the harvested-camps map. */
@@ -690,6 +708,11 @@ public class BlossomManager {
         // 1330xxxxx = Mondstadt, 1331xxxxx = Liyue, ..., 1336xxxxx = Snezhnaya
         int region = (groupId / 100000) % 10;
         return (groupId >= 133000000 && region <= 6) ? region + 1 : 0;
+    }
+
+    /** The host just reached the unlock rank: place today's camps and show the markers at once. */
+    public void onUnlocked() {
+        this.refreshCampsForNewDay();
     }
 
     /**
