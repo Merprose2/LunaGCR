@@ -335,7 +335,10 @@ public final class DatabaseHelper {
     }
 
     public static void saveAccount(Account account) {
-        DatabaseHelper.saveAccountAsync(account);
+        // Synchronous: the client exchanges a freshly issued session key within milliseconds, and the
+        // exchange reads the account back from the database. A queued save lost that race on new
+        // accounts ("Wrong session key"). Account writes are rare, so waiting here costs nothing.
+        DatabaseManager.getAccountDatastore().save(account);
     }
 
     public static Account getAccountByName(String username) {
