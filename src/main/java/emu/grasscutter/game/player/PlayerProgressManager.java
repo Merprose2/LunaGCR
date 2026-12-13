@@ -493,19 +493,22 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
         ProgressTriggers.onStateChanged(this.player);
     }
 
-    /** Give replace costume to player (Amber, Jean, Mona, Rosaria) */
+    /**
+     * Grants the free alternate outfits (Amber, Jean, Mona, Rosaria) of every avatar the player owns.
+     * Driven by AvatarReplaceCostumeExcelConfigData; already owned outfits are skipped.
+     */
     public void addReplaceCostumes() {
-        var currentPlayerCostumes = player.getCostumeList();
-        GameData.getAvatarReplaceCostumeDataMap()
-                .keySet()
-                .forEach(
-                        costumeId -> {
-                            if (GameData.getAvatarCostumeDataMap().get(costumeId) == null
-                                    || currentPlayerCostumes.contains(costumeId)) {
-                                return;
-                            }
-                            this.player.addCostume(costumeId);
-                        });
+        var owned = this.player.getCostumeList();
+        for (var data : GameData.getAvatarReplaceCostumeDataMap().values()) {
+            int costumeId = data.getCostumeId();
+            if (costumeId <= 0
+                    || owned.contains(costumeId)
+                    || GameData.getAvatarCostumeDataMap().get(costumeId) == null
+                    || this.player.getAvatars().getAvatarById(data.getAvatarId()) == null) {
+                continue;
+            }
+            this.player.addCostume(costumeId);
+        }
     }
 
     /** Quest progress */

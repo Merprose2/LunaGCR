@@ -1168,6 +1168,8 @@ public class Player implements PlayerHook, FieldFetch {
         if (result) {
 
             getAvatars().addStartingWeapon(avatar);
+            // Free alternate outfits come with the avatar (e.g. Amber's 100% Outrider)
+            this.getProgressManager().addReplaceCostumes();
 
             if (hasSentLoginPackets()) {
 
@@ -1824,6 +1826,12 @@ public class Player implements PlayerHook, FieldFetch {
     }
 
     public void onLogin() {
+        // Repair: accounts that own an avatar but never received its free alternate outfit
+        try {
+            this.getProgressManager().addReplaceCostumes();
+        } catch (RuntimeException e) {
+            Grasscutter.getLogger().warn("Could not grant free outfits", e);
+        }
         // Ported from AstaPS (MeChen618/AstaPS, GPL-3.0), commit 290b6c05
         // Scrub trial avatars that were saved into a team.
         try {
