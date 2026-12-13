@@ -456,6 +456,13 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
                 && !this.player.getUnlockedSceneAreas(sceneId).contains(pointData.getAreaId())) {
             this.unlockSceneArea(sceneId, pointData.getAreaId());
         }
+        // Voice-overs gated on a waypoint unlock right away instead of after the next login
+        if (this.player.hasSentLoginPackets() && notifyScene) {
+            var avatars = this.player.getAvatars().getAvatars().values();
+            if (!avatars.isEmpty()) {
+                this.player.sendPacket(new emu.grasscutter.server.packet.send.PacketAvatarFetterDataNotify(avatars));
+            }
+        }
         ProgressTriggers.onStateChanged(this.player);
         return true;
     }
