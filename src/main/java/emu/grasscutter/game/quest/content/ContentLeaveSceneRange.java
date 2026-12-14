@@ -44,18 +44,7 @@ public class ContentLeaveSceneRange extends BaseContent {
         if (spec.startsWith("[")) return parsePoint(spec, sceneId);
 
         var globals = GameData.getScriptSceneDataMap().get("flat.luas.scenes.full_globals.lua.json");
-        if (globals == null || globals.getScriptObjectList() == null) return null;
-        var points = globals.getScriptObjectList().get(sceneId + "/scene" + sceneId + "_dummy_points.lua");
-        if (points == null || points.getDummyPoints() == null) return null;
-        var position = points.getDummyPoints().get(spec + ".pos");
-        if (position == null || position.size() < 3) return null;
-        var x = position.get(0);
-        var y = position.get(1);
-        var z = position.get(2);
-        if (x == null || y == null || z == null) return null;
-        return Float.isFinite(x) && Float.isFinite(y) && Float.isFinite(z)
-                ? new Position(x, y, z)
-                : null;
+        return globals == null ? null : globals.getDummyPointPosition(sceneId, spec);
     }
 
     static Position parsePoint(String spec, int sceneId) {

@@ -206,6 +206,7 @@ end
 -- The gliding exam advances the active plot step when its challenge ends.
 function exam_success(context, evt)
     ScriptLib.SetGroupVariableValue(context, "started", 0)
+    for suite = 2, TOTAL + 2 do ScriptLib.RemoveExtraGroupSuite(context, GROUP, suite) end
     return ScriptLib.FinishGlidingExam(context, 42705, true)
 end
 

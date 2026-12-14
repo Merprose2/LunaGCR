@@ -34,6 +34,8 @@ public final class QuestManager extends BasePlayerManager {
     @Getter private final List<Integer> loggedQuests;
 
     private static final int PROLOGUE_MAIN_QUEST_ID = 351;
+    private static final int REACH_ADVENTURERS_GUILD_QUEST_ID = 42707;
+    private static final int ADVENTURERS_GUILD_ARRIVAL_RADIUS = 5;
     /**
      * World quests that begin with hidden steps without any accept condition: Time and Wind, The Chi of
      * Yore, The Yaksha's Wish, Treasure Lost Treasure Found, Share Not Your Treasures, A Land Entombed
@@ -510,9 +512,25 @@ public final class QuestManager extends BasePlayerManager {
                             if (inside) this.getPlayer().onEnterRegion(region);
                         }
                     });
+            this.checkAdventurersGuildArrival(scene.getId(), position);
             this.sharedQuests.checkRegions();
         } catch (Exception e) {
             Grasscutter.getLogger().debug("Quest region check failed", e);
+        }
+    }
+
+    private void checkAdventurersGuildArrival(int sceneId, Position position) {
+        var quest = this.getQuestById(REACH_ADVENTURERS_GUILD_QUEST_ID);
+        if (quest == null || quest.getState() != QuestState.QUEST_STATE_UNFINISHED) return;
+
+        var guide = quest.getQuestData().getGuide();
+        if (guide == null || guide.getGuideScene() != sceneId
+                || guide.getParam() == null || guide.getParam().isEmpty()) return;
+
+        var globals = GameData.getScriptSceneDataMap().get("flat.luas.scenes.full_globals.lua.json");
+        var destination = globals == null ? null : globals.getDummyPointPosition(sceneId, guide.getParam().get(0));
+        if (destination != null && position.computeDistance(destination) <= ADVENTURERS_GUILD_ARRIVAL_RADIUS) {
+            this.queueEvent(QuestContent.QUEST_CONTENT_FINISH_PLOT, REACH_ADVENTURERS_GUILD_QUEST_ID, 0);
         }
     }
 
