@@ -34,6 +34,7 @@ public class GachaSystem extends BaseGameSystem {
     private static final int starglitterId = 221;
     private static final int stardustId = 222;
     private static final int NOELLE_AVATAR_ITEM_ID = 1034;
+    private static final int BEGINNER_NOELLE_PULL = 8;
 
     // How long each banner set stays active when rotating through a data/Banners/ folder.
     private static final long BANNER_ROTATION_INTERVAL_MS = 5 * 60_000L; // 5 minutes
@@ -735,11 +736,15 @@ public class GachaSystem extends BaseGameSystem {
             return;
         }
 
-        boolean guaranteeNoelle = banner.isBeginnerBanner() && gachaInfo.getTotalPulls() == 0 && times == 10;
+        int pullsBeforeBatch = gachaInfo.getTotalPulls();
+        boolean beginnerBanner = banner.isBeginnerBanner();
 
         // Add to character
         gachaInfo.addTotalPulls(times);
         BannerPools pools = new BannerPools(banner);
+        if (beginnerBanner) {
+            pools.removeFromAllPools(new int[] {NOELLE_AVATAR_ITEM_ID});
+        }
         List<GachaItem> list = new ArrayList<>();
         int stardust = 0, starglitter = 0;
 
@@ -757,14 +762,13 @@ public class GachaSystem extends BaseGameSystem {
         var rolledCharacters = new Int2IntOpenHashMap();
         for (int i = 0; i < times; i++) {
             int itemId;
-            if (guaranteeNoelle && i == times - 1) {
+            if (beginnerBanner && pullsBeforeBatch + i + 1 == BEGINNER_NOELLE_PULL) {
                 gachaInfo.incPityAll();
                 gachaInfo.setPity4(0);
                 gachaInfo.setFailedFeaturedItemPulls(4, 0);
                 itemId = NOELLE_AVATAR_ITEM_ID;
             } else {
                 itemId = doPull(banner, gachaInfo, pools);
-                if (itemId == NOELLE_AVATAR_ITEM_ID) guaranteeNoelle = false;
             }
             ItemData itemData = GameData.getItemDataMap().get(itemId);
             if (itemData == null) {
