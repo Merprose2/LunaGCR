@@ -6,14 +6,17 @@ import emu.grasscutter.data.binout.ScenePointEntry;
 import emu.grasscutter.data.excels.dungeon.*;
 import emu.grasscutter.game.dungeons.handlers.DungeonBaseHandler;
 import emu.grasscutter.game.dungeons.fallback.MissingDomainFallbackManager;
+import emu.grasscutter.game.dungeons.enums.DungeonType;
 import emu.grasscutter.game.player.Player;
 import emu.grasscutter.game.props.SceneType;
 import emu.grasscutter.game.world.*;
 import emu.grasscutter.net.packet.*;
+import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import emu.grasscutter.net.proto.Uint32PairOuterClass.Uint32Pair;
 import emu.grasscutter.server.game.*;
 import emu.grasscutter.server.packet.send.PacketDungeonEntryInfoRsp;
 import it.unimi.dsi.fastutil.ints.*;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -61,6 +64,10 @@ public final class DungeonSystem extends BaseGameSystem {
      * @param pointId The dungeon point ID.
      */
     public void sendEntryInfoFor(Player player, int pointId, int sceneId) {
+        if (player.isScenePointForceLocked(sceneId, pointId)) {
+            player.sendPacket(new PacketDungeonEntryInfoRsp(pointId, Retcode.RET_POINT_NOT_UNLOCKED));
+            return;
+        }
         var entry = GameData.getScenePointEntryById(sceneId, pointId);
         if (entry == null) {
             // An invalid point ID was sent.
@@ -81,6 +88,7 @@ public final class DungeonSystem extends BaseGameSystem {
     /** Sends the entry info for a batch of scene/point pairs. */
     public void sendEntryInfoFor(Player player, List<Uint32Pair> points) {
         var entries = points.stream()
+                .filter(point -> !player.isScenePointForceLocked(point.getKey(), point.getValue()))
                 .map(point -> GameData.getScenePointEntryById(point.getKey(), point.getValue()))
                 .filter(Objects::nonNull)
                 .filter(entry -> entry.getPointData() != null)
@@ -125,6 +133,23 @@ public final class DungeonSystem extends BaseGameSystem {
             inRotation |= listed;
         }
         return inRotation;
+    }
+
+    public boolean isEntryForceLocked(Player player, int pointId, DungeonData dungeon) {
+        int sceneId = player.getScene().getId();
+        if (player.isScenePointForceLocked(sceneId, pointId)) return true;
+        if (dungeon.getType() != DungeonType.DUNGEON_PLOT) return false;
+
+        // A plot dungeon's locked entrance also applies when the request omits its point.
+        for (int lockedPoint : player.getForceLockedScenePoints(sceneId)) {
+            var entry = GameData.getScenePointEntryById(sceneId, lockedPoint);
+            var point = entry == null ? null : entry.getPointData();
+            if (point != null && point.getDungeonIds() != null
+                    && Arrays.stream(point.getDungeonIds()).anyMatch(id -> id == dungeon.getId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean enterDungeon(Player player, int pointId, int dungeonId, boolean savePrevious) {

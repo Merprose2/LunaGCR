@@ -9,6 +9,7 @@ import emu.grasscutter.net.packet.*;
 import emu.grasscutter.net.proto.DungeonEntryInfoOuterClass.DungeonEntryInfo;
 import emu.grasscutter.net.proto.DungeonEntryInfoRspOuterClass.DungeonEntryInfoRsp;
 import emu.grasscutter.net.proto.DungeonEntryPointInfoOuterClass.DungeonEntryPointInfo;
+import emu.grasscutter.net.proto.RetcodeOuterClass.Retcode;
 import java.util.*;
 
 public class PacketDungeonEntryInfoRsp extends BasePacket {
@@ -95,6 +96,11 @@ public class PacketDungeonEntryInfoRsp extends BasePacket {
             }
         }
         return recommended;
+    }
+
+    public PacketDungeonEntryInfoRsp(int pointId, Retcode retcode) {
+        super(PacketOpcodes.DungeonEntryInfoRsp);
+        this.setData(DungeonEntryInfoRsp.newBuilder().setPointId(pointId).setRetcode(retcode.getNumber()));
     }
 
     public PacketDungeonEntryInfoRsp() {
