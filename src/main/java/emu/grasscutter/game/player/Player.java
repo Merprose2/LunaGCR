@@ -44,7 +44,6 @@ import emu.grasscutter.game.tower.*;
 import emu.grasscutter.game.world.*;
 import emu.grasscutter.net.packet.BasePacket;
 import emu.grasscutter.net.proto.AbilityInvokeEntryOuterClass.AbilityInvokeEntry;
-import emu.grasscutter.net.proto.AttackResultOuterClass.AttackResult;
 import emu.grasscutter.net.proto.CombatInvokeEntryOuterClass.CombatInvokeEntry;
 import emu.grasscutter.net.proto.AbilityScalarValueEntryOuterClass.AbilityScalarValueEntry;
 import emu.grasscutter.net.proto.GadgetInteractReqOuterClass.GadgetInteractReq;
@@ -235,7 +234,6 @@ public class Player implements PlayerHook, FieldFetch {
     @Getter private transient final Int2ObjectMap<EnterHomeRequest> enterHomeRequests;
 
     private transient final Int2ObjectMap<CoopRequest> coopRequests;
-    @Getter private transient final Queue<AttackResult> attackResults;
     @Getter private transient final InvokeHandler<CombatInvokeEntry> combatInvokeHandler;
     @Getter private transient final InvokeHandler<AbilityInvokeEntry> abilityInvokeHandler;
     @Getter private transient final InvokeHandler<AbilityInvokeEntry> clientAbilityInitFinishHandler;
@@ -329,7 +327,6 @@ public class Player implements PlayerHook, FieldFetch {
         this.activeQuestTimers = new HashSet<>();
         this.cityInfoData = new HashMap<>();
 
-        this.attackResults = new LinkedBlockingQueue<>();
         this.coopRequests = new Int2ObjectOpenHashMap<>();
         this.enterHomeRequests = new Int2ObjectOpenHashMap<>();
         this.combatInvokeHandler = new InvokeHandler(PacketCombatInvocationsNotify.class);
@@ -1537,14 +1534,6 @@ public class Player implements PlayerHook, FieldFetch {
     public synchronized void onTick() {
         this.portableWaypoint.expire(this);
         this.damageTracker.onTick();
-
-	// Process any queued attack results
-        while (!this.getAttackResults().isEmpty()) {
-            AttackResult result = this.getAttackResults().poll();
-            if (this.getScene() != null && result != null) {
-                this.getScene().handleAttack(result);
-            }
-        }
 
         long pingAge = System.currentTimeMillis() - this.getLastPingTime();
         if (pingAge > 60000) {

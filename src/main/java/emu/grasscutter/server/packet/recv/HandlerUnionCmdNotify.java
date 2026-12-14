@@ -33,9 +33,5 @@ public class HandlerUnionCmdNotify extends PacketHandler {
 
         session.getPlayer().getCombatInvokeHandler().update(session.getPlayer());
         session.getPlayer().getAbilityInvokeHandler().update(session.getPlayer());
-
-        while (!session.getPlayer().getAttackResults().isEmpty()) {
-            session.getPlayer().getScene().handleAttack(session.getPlayer().getAttackResults().poll());
-        }
     }
 }
