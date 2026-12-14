@@ -75,6 +75,33 @@ public final class AchievementTriggers {
         }
     }
 
+    static boolean isMonsterKillTrigger(WatcherTriggerType type) {
+        return type == WatcherTriggerType.TRIGGER_BATTLE_FOR_MONSTER_DIE_OR
+                || type == WatcherTriggerType.TRIGGER_BATTLE_FOR_MONSTER_DIE_AND;
+    }
+
+    public static void onMonsterKilled(Player player, int monsterId) {
+        var achievements = player.getAchievements();
+        if (achievements == null) return;
+
+        for (var data : index().getOrDefault(WatcherTriggerType.TRIGGER_BATTLE_FOR_MONSTER_DIE_OR, List.of())) {
+            var params = data.getTriggerConfig().getParamList();
+            if (listContains(param(params, 0), monsterId, false)) {
+                achievements.addProgress(data.getId(), 1);
+            }
+        }
+
+        var requirements = new HashMap<Integer, List<Integer>>();
+        for (var data : index().getOrDefault(WatcherTriggerType.TRIGGER_BATTLE_FOR_MONSTER_DIE_AND, List.of())) {
+            if (achievements.isFinished(data.getId())) continue;
+            var required = ids(param(data.getTriggerConfig().getParamList(), 0));
+            if (required.contains(monsterId)) requirements.put(data.getId(), required);
+        }
+        if (!requirements.isEmpty()) {
+            achievements.recordRequiredMonsterKill(monsterId, requirements);
+        }
+    }
+
     /** Items received: "obtain N of item X" achievements. */
     public static void onItemObtained(Player player, int itemId, int count) {
         var achievements = player.getAchievements();

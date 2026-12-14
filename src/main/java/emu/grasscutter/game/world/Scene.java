@@ -2,6 +2,7 @@ package emu.grasscutter.game.world;
 
 import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.GameData;
+import emu.grasscutter.game.achievement.AchievementTriggers;
 import emu.grasscutter.game.props.EntityType;
 import emu.grasscutter.data.GameDepot;
 import emu.grasscutter.data.binout.SceneNpcBornEntry;
@@ -1160,21 +1161,17 @@ public class Scene {
 			return;
 		}
 
-        if (attacker != null) {
-
-            if (attacker instanceof EntityClientGadget gadgetAttacker) {
-                var clientGadgetOwner = getEntityById(gadgetAttacker.getOwnerEntityId());
-                if (clientGadgetOwner instanceof EntityAvatar) {
-                    ((EntityClientGadget) attacker)
-                            .getOwner()
-                            .getCodex()
-                            .checkAnimal(target, CodexAnimalData.CountType.CODEX_COUNT_TYPE_KILL);
-                }
-            } else if (attacker instanceof EntityAvatar avatarAttacker) {
-                avatarAttacker
-                        .getPlayer()
-                        .getCodex()
-                        .checkAnimal(target, CodexAnimalData.CountType.CODEX_COUNT_TYPE_KILL);
+        Player creditedPlayer = null;
+        if (attacker instanceof EntityClientGadget gadgetAttacker
+                && getEntityById(gadgetAttacker.getOwnerEntityId()) instanceof EntityAvatar) {
+            creditedPlayer = gadgetAttacker.getOwner();
+        } else if (attacker instanceof EntityAvatar avatarAttacker) {
+            creditedPlayer = avatarAttacker.getPlayer();
+        }
+        if (creditedPlayer != null) {
+            creditedPlayer.getCodex().checkAnimal(target, CodexAnimalData.CountType.CODEX_COUNT_TYPE_KILL);
+            if (target instanceof EntityMonster monster) {
+                AchievementTriggers.onMonsterKilled(creditedPlayer, monster.getMonsterData().getId());
             }
         }
 

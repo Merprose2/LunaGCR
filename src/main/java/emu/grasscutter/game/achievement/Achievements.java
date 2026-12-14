@@ -36,6 +36,7 @@ public class Achievements {
     private Map<Integer, Achievement> achievementList;
     @Getter private int finishedAchievementNum;
     private List<Integer> takenGoalRewardIdList;
+    private Set<Integer> monsterKillsForAchievements;
     /** Stand-in for a stored document that could not be read; it is never written to the database. */
     @Transient @Getter private boolean readOnly;
     @Transient private boolean readOnlyWarned;
@@ -182,6 +183,20 @@ public class Achievements {
         if (a == null || add <= 0 || a.getStatus() != Status.UNFINISHED) return;
         long next = Math.min((long) a.getTotalProgress(), (long) a.getCurProgress() + add);
         this.setProgressValue(a, (int) next);
+    }
+
+    synchronized void recordRequiredMonsterKill(int monsterId, Map<Integer, List<Integer>> requirements) {
+        if (monsterKillsForAchievements == null) monsterKillsForAchievements = new HashSet<>();
+        if (!monsterKillsForAchievements.add(monsterId)) return;
+
+        boolean completed = false;
+        for (var entry : requirements.entrySet()) {
+            if (monsterKillsForAchievements.containsAll(entry.getValue())) {
+                addProgress(entry.getKey(), 1);
+                completed = true;
+            }
+        }
+        if (!completed) this.save();
     }
 
     /** Raises one achievement to an absolute progress value (state based triggers). */

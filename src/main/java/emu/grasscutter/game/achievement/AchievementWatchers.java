@@ -32,7 +32,7 @@ public final class AchievementWatchers {
     public static List<Integer> unfinishedIds(Achievements achievements) {
         var ids = new ArrayList<Integer>();
         for (AchievementData data : GameData.getAchievementDataMap().values()) {
-            if (data == null || !data.isUsed()) continue;
+            if (data == null || !data.isUsed() || isServerTrackedMonsterKill(data)) continue;
             if (!achievements.isFinished(data.getId())) ids.add(data.getId());
         }
         ids.sort(Integer::compareTo);
@@ -63,6 +63,7 @@ public final class AchievementWatchers {
                     .debug("[Watcher] uid={} event for unknown watcher {}", player.getUid(), watcherId);
             return;
         }
+        if (isServerTrackedMonsterKill(GameData.getAchievementDataMap().get(watcherId))) return;
         achievements.addProgress(watcherId, Math.max(1, addProgress));
     }
 
@@ -79,7 +80,7 @@ public final class AchievementWatchers {
             stopWatching(player);
         }
         var achievements = player.getAchievements();
-        if (achievements == null) return;
+        if (achievements == null || AchievementTriggers.isMonsterKillTrigger(type)) return;
 
         for (AchievementData data : GameData.getAchievementDataMap().values()) {
             if (data == null || !data.isUsed() || data.getTriggerConfig() == null) continue;
@@ -94,6 +95,11 @@ public final class AchievementWatchers {
                 achievements.addProgress(data.getId(), Math.max(1, addProgress));
             }
         }
+    }
+
+    private static boolean isServerTrackedMonsterKill(AchievementData data) {
+        return data != null && data.getTriggerConfig() != null
+                && AchievementTriggers.isMonsterKillTrigger(data.getTriggerConfig().getTriggerType());
     }
 
     /**
