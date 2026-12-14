@@ -694,7 +694,7 @@ public class Scene {
          * player gets the full list of markers as soon as they enter the scene - not just the few they
          * happen to walk past.
          */
-        this.blossomManager.sendBlossomIcons(player);
+        BlossomManager.forPlayer(player).sendBlossomIcons(player);
     }
 
     public synchronized void removePlayer(Player player) {
@@ -843,20 +843,7 @@ public class Scene {
      * before the daily reset - not through a relog, a group reload or a spawn data entry.
      */
     public boolean isHarvestedBlossom(GameEntity entity) {
-        if (!(entity instanceof EntityGadget gadget)
-                || !BlossomManager.isBlossomOperator(gadget.getGadgetId(), gadget.getGroupId())) {
-            return false;
-        }
-        // Not there at all until the world's host has unlocked ley line outcrops.
-        var host = this.getWorld() == null ? null : this.getWorld().getHost();
-        if (host != null && !BlossomManager.isUnlockedFor(host)) {
-            return true;
-        }
-        // Camps outside today's rotation stay empty, like the map shows them.
-        if (!BlossomManager.isCampUpToday(gadget.getGroupId())) {
-            return true;
-        }
-        return this.blossomManager.isCampHarvested(gadget.getGroupId());
+        return entity instanceof EntityGadget gadget && this.blossomManager.shouldSuppressOperator(gadget);
     }
 
     private boolean isCollectedOculus(GameEntity entity) {
@@ -1720,6 +1707,7 @@ public class Scene {
 					gadget.setGroupId(groupId);
 					gadget.setConfigId(configId);
 					gadget.setSpawnEntry(entry);
+					if (this.isHarvestedBlossom(gadget)) continue;
 
 					int state = entry.getGadgetState();
 

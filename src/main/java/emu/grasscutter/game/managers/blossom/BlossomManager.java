@@ -4,6 +4,7 @@ import emu.grasscutter.Grasscutter;
 import emu.grasscutter.data.*;
 import emu.grasscutter.data.common.ItemParamData;
 import emu.grasscutter.data.excels.BlossomGroupsExcelConfigData;
+import emu.grasscutter.data.excels.BlossomRefreshExcelConfigData;
 import emu.grasscutter.data.excels.BlossomSectionOrderExcelConfigData;
 import emu.grasscutter.data.excels.RewardPreviewData;
 import emu.grasscutter.game.entity.*;
@@ -32,6 +33,11 @@ public class BlossomManager {
     private final List<EntityGadget> createdEntity = new ArrayList<>();
 
     private final List<SpawnDataEntry> blossomConsumed = new ArrayList<>();
+    private Map<Integer, CampPoint> activeCamps = Map.of();
+    private int activeCampDay = Integer.MIN_VALUE;
+    private int activeCampRank = -1;
+    private int lastBlossomRank = -1;
+    private volatile boolean refreshAfterClaim;
 
     private static final int[] SCOIN_REWARDS = {4101, 4103, 4104, 4105, 4106, 4107, 4108, 4109, 4110};
     private static final int[] EXP_REWARDS   = {4001, 4003, 4004, 4005, 4006, 4007, 4008, 4009, 4010};
@@ -98,6 +104,7 @@ public class BlossomManager {
      *     when the resources do not contain the camp's Lua data.
      */
     public record CampPoint(
+            int campId,
             int groupId,
             int cityId,
             int sectionId,
@@ -118,12 +125,6 @@ public class BlossomManager {
     private static final int OPEN_STATE_BLOSSOM = 53;
 
     private int lastBlossomDay = currentBlossomDay();
-
-    /** False for a camp group that is not part of today's rotation (other groups are always up). */
-    public static boolean isCampUpToday(int groupId) {
-        var camp = getCamp(groupId);
-        return camp == null || isCampActiveToday(camp);
-    }
 
     public static boolean isUnlockedFor(emu.grasscutter.game.player.Player player) {
         return player != null && player.getProgressManager().getOpenState(OPEN_STATE_BLOSSOM) != 0;
@@ -155,39 +156,127 @@ public class BlossomManager {
         return orders;
     }
 
-    /**
-     * Whether a camp holds an outcrop today.
-     *
-     * <p>A nation that is listed in {@code BlossomSectionOrderExcelConfigData} only offers the camps
-     * of the section that is currently up, and that section rotates daily. Nations that are not
-     * listed there (Fontaine, Natlan and the other later regions) are not part of the rotation and
-     * keep every camp they have.
-     */
-    private static boolean isCampActiveToday(CampPoint camp) {
-        var sections = getSectionOrderByCity().get(camp.cityId());
-        if (sections == null || sections.isEmpty()) {
-            return true;
-        }
+    private static boolean supportsType(BlossomGroupsExcelConfigData camp, BlossomType type) {
+        var refreshTypes = camp.getRefreshTypeVec();
+        // The group table uses refresh type values, shared by all cities.
+        return refreshTypes != null && refreshTypes.contains(type == BlossomType.GOLD ? 1 : 3);
+    }
 
-        // Both outcrop types rotate on their own: a section that only holds one type must not
-        // leave the city without the other, so only sections that have this type take turns.
-        var withType = new IntArrayList();
-        var allCamps = getCamps(CAMP_SCENE_ID);
-        for (int sectionId : sections) {
-            for (var other : allCamps) {
-                if (other.cityId() == camp.cityId()
-                        && other.sectionId() == sectionId
-                        && other.type() == camp.type()) {
-                    withType.add(sectionId);
-                    break;
+    private static BlossomRefreshExcelConfigData findRefresh(int city, BlossomType type) {
+        String refreshType = type == BlossomType.GOLD ? "BLOSSOM_REFRESH_SCOIN" : "BLOSSOM_REFRESH_EXP";
+        var rows = GameData.getBlossomRefreshExcelConfigDataMap();
+        if (rows == null) return null;
+        return rows.values().stream()
+                .filter(row -> row.getCityId() == city && refreshType.equals(row.getRefreshType()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static boolean isRefreshAvailable(Player player, int city, BlossomType type) {
+        int rank = type == BlossomType.GOLD ? 12 : 8;
+        var refresh = findRefresh(city, type);
+        if (refresh != null && refresh.getRefreshCondVec() != null) {
+            for (var condition : refresh.getRefreshCondVec()) {
+                if (condition == null || condition.getParam() == null || condition.getParam().isEmpty()) continue;
+                int value = condition.getParam().get(0);
+                if ("BLOSSOM_REFRESH_COND_PLAYER_LEVEL_EQUAL_GREATER".equals(condition.getType())) {
+                    rank = value;
+                } else if ("BLOSSOM_REFRESH_COND_UNLOCK_ANY_AREA_IN_CITY".equals(condition.getType())) {
+                    var requiredCity = GameData.getCityDataMap().get(value);
+                    if (requiredCity != null && requiredCity.getAreaIdVec() != null
+                            && Collections.disjoint(requiredCity.getAreaIdVec(), player.getUnlockedSceneAreas(CAMP_SCENE_ID))) {
+                        return false;
+                    }
                 }
             }
         }
-        if (withType.isEmpty()) {
-            return camp.sectionId() == sections.getInt(currentBlossomDay() % sections.size());
+        return player.getLevel() >= rank;
+    }
+
+    private int getHostBlossomRank() {
+        var host = scene.getWorld().getHost();
+        return isUnlockedFor(host) ? host.getLevel() : 0;
+    }
+
+    private synchronized Map<Integer, CampPoint> getActiveCamps() {
+        int rank = getHostBlossomRank();
+        int day = currentBlossomDay();
+        if (activeCampDay == day && activeCampRank == rank) return activeCamps;
+
+        var byCity = new TreeMap<Integer, List<CampPoint>>();
+        var campData = GameData.getBlossomGroupsExcelConfigDataMap();
+        if (rank > 0 && scene.getId() == CAMP_SCENE_ID) {
+            for (var camp : getCamps(CAMP_SCENE_ID)) {
+                if (rank >= campData.get(camp.campId()).getLimitLevel()) {
+                    byCity.computeIfAbsent(camp.cityId(), ignored -> new ArrayList<>()).add(camp);
+                }
+            }
         }
 
-        return camp.sectionId() == withType.getInt(currentBlossomDay() % withType.size());
+        var chosen = new LinkedHashMap<Integer, CampPoint>();
+        var host = scene.getWorld().getHost();
+        for (var city : byCity.entrySet()) {
+            for (var type : List.of(BlossomType.BLUE, BlossomType.GOLD)) {
+                if (!isRefreshAvailable(host, city.getKey(), type)) continue;
+                var camp = selectCamp(city.getKey(), type, city.getValue(), chosen.keySet(), day);
+                if (camp != null) chosen.put(camp.groupId(), camp);
+            }
+        }
+        activeCamps = Collections.unmodifiableMap(chosen);
+        activeCampDay = day;
+        activeCampRank = rank;
+        return activeCamps;
+    }
+
+    private CampPoint selectCamp(int city, BlossomType type, List<CampPoint> camps,
+            Set<Integer> selectedGroups, int day) {
+        var byId = new LinkedHashMap<Integer, CampPoint>();
+        var bySection = new LinkedHashMap<Integer, List<CampPoint>>();
+        for (var camp : camps) {
+            if (camp.type() != type) continue;
+            byId.putIfAbsent(camp.campId(), camp);
+            bySection.computeIfAbsent(camp.sectionId(), ignored -> new ArrayList<>()).add(camp);
+        }
+
+        var sections = new LinkedHashSet<Integer>();
+        var order = getSectionOrderByCity().get(city);
+        if (order != null) {
+            for (int section : order) {
+                if (bySection.containsKey(section)) sections.add(section);
+            }
+        }
+        sections.addAll(bySection.keySet());
+        if (sections.isEmpty()) return null;
+
+        var rotated = new ArrayList<>(sections);
+        Collections.rotate(rotated, -Math.floorMod(day + type.ordinal(), rotated.size()));
+        var pending = new ArrayDeque<CampPoint>();
+        for (int section : rotated) pending.addAll(bySection.get(section));
+        var visited = new HashSet<Integer>();
+        while (!pending.isEmpty()) {
+            var camp = pending.removeFirst();
+            if (!visited.add(camp.campId())) continue;
+            if (!selectedGroups.contains(camp.groupId()) && !isCampConsumed(camp)) return camp;
+
+            var nextIds = GameData.getBlossomGroupsExcelConfigDataMap().get(camp.campId()).getNextCampIdVec();
+            if (nextIds == null) continue;
+            for (int i = nextIds.size() - 1; i >= 0; i--) {
+                var next = byId.get(nextIds.get(i));
+                if (next != null) pending.addFirst(next);
+            }
+        }
+        return null;
+    }
+
+    public boolean shouldSuppressOperator(EntityGadget gadget) {
+        if (!isBlossomOperator(gadget.getGadgetId(), gadget.getGroupId())) return false;
+
+        if (scene.getId() == CAMP_SCENE_ID) {
+            var camp = getActiveCamps().get(gadget.getGroupId());
+            return camp == null || camp.gadgetId() != gadget.getGadgetId()
+                    || camp.configId() != gadget.getConfigId();
+        }
+        return getHostBlossomRank() == 0 || isCampHarvested(gadget.getGroupId());
     }
 
     /** Marker for a camp that has no entry in the harvested-camps map. */
@@ -224,12 +313,7 @@ public class BlossomManager {
 
     /** The camps of a scene, read once from the camp tables and their scene scripts. */
     public static List<CampPoint> getCamps(int sceneId) {
-        var camps = campsByScene.get(sceneId);
-        if (camps == null) {
-            camps = loadCamps(sceneId);
-            campsByScene.put(sceneId, camps);
-        }
-        return camps;
+        return campsByScene.computeIfAbsent(sceneId, BlossomManager::loadCamps);
     }
 
     /** The camp of a scene group, or null when that group is not a ley line camp. */
@@ -248,7 +332,7 @@ public class BlossomManager {
     /** Is this gadget a ley line encounter operator? (invisible ones only inside a camp group) */
     public static boolean isBlossomOperator(int gadgetId, int groupId) {
         return BlossomType.valueOf(gadgetId) != null
-                || (gadgetId == INVISIBLE_OPERATOR_GADGET_ID && isBlossomCampGroup(groupId));
+                || (gadgetId == INVISIBLE_OPERATOR_GADGET_ID && getCamp(groupId) != null);
     }
 
     /**
@@ -278,76 +362,28 @@ public class BlossomManager {
             return camps;
         }
 
-        for (var camp : campTable.values()) {
-            if (camp == null || camp.getNewGroupVec() == null) {
-                continue;
-            }
+        if (sceneId != CAMP_SCENE_ID) return camps;
 
-            // Magical ore outcrops and event camps are not ley line blossoms.
-            var type = getCampBlossomType(camp);
-            if (type == null) {
-                continue;
-            }
+        var rows = new ArrayList<>(campTable.values());
+        rows.sort(Comparator.comparingInt(BlossomGroupsExcelConfigData::getId));
+        for (var camp : rows) {
+            if (camp.getNewGroupVec() == null) continue;
 
-            for (int groupId : camp.getNewGroupVec()) {
-                var point = readCampFromScript(sceneId, camp, groupId, type);
-
-                if (point == null) {
-                    /*
-                     * Nothing in the camp's script tells us where the camp stands, so it is placed
-                     * where the scene's group stands.
-                     *
-                     * In the four nations whose camp data is complete (Mondstadt, Liyue, Inazuma and
-                     * Sumeru) such a camp is skipped instead: without its Lua there is nothing for the
-                     * player to fight, so it must not be offered.
-                     */
-                    if (CITIES_WITH_COMPLETE_CAMP_DATA.contains(camp.getCityId())) {
-                        continue;
+            for (var type : BlossomType.values()) {
+                if (!supportsType(camp, type)) continue;
+                for (int groupId : camp.getNewGroupVec()) {
+                    var point = readCampFromScript(sceneId, camp, groupId, type);
+                    if (point == null && !CITIES_WITH_COMPLETE_CAMP_DATA.contains(camp.getCityId())) {
+                        point = new CampPoint(camp.getId(), groupId, camp.getCityId(), camp.getSectionId(),
+                                SYNTHETIC_CAMP_CONFIG_ID, type.getGadgetId(), type, null, null, List.of());
                     }
-
-                    point =
-                            new CampPoint(
-                                    groupId,
-                                    camp.getCityId(),
-                                    camp.getSectionId(),
-                                    SYNTHETIC_CAMP_CONFIG_ID,
-                                    type.getGadgetId(),
-                                    type,
-                                    null,
-                                    null,
-                                    List.of());
+                    if (point != null) camps.add(point);
                 }
-
-                camps.add(point);
             }
         }
 
-        Grasscutter.getLogger()
-                .debug("Loaded {} ley line outcrop camps for scene {}.", camps.size(), sceneId);
+        Grasscutter.getLogger().debug("Loaded {} ley line outcrop placements for scene {}.", camps.size(), sceneId);
         return camps;
-    }
-
-    /** The blossom a camp hosts, taken from the refresh entries it can be refreshed with. */
-    private static BlossomType getCampBlossomType(BlossomGroupsExcelConfigData camp) {
-        var refreshIds = camp.getRefreshTypeVec();
-        if (refreshIds == null) {
-            return null;
-        }
-
-        for (int refreshId : refreshIds) {
-            var refresh = GameData.getBlossomRefreshExcelConfigDataMap().get(refreshId);
-            if (refresh == null) {
-                continue;
-            }
-            if (refresh.getBlossomChestId() == BlossomType.GOLD.getBlossomChestId()) {
-                return BlossomType.GOLD;
-            }
-            if (refresh.getBlossomChestId() == BlossomType.BLUE.getBlossomChestId()) {
-                return BlossomType.BLUE;
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -395,16 +431,17 @@ public class BlossomManager {
             if (BlossomType.valueOf(gadgetId) == type) {
                 // The blossom this camp is refreshed with, e.g. the Mora operator of a Mora camp.
                 return new CampPoint(
-                        groupId, cityId, sectionId, configId, gadgetId, type, pos, rot, monsters);
+                        camp.getId(), groupId, cityId, sectionId, configId, gadgetId, type, pos, rot, monsters);
             }
             if (gadgetId == INVISIBLE_OPERATOR_GADGET_ID && invisible == null) {
                 invisible =
                         new CampPoint(
+                                camp.getId(),
                                 groupId,
                                 cityId,
                                 sectionId,
                                 configId,
-                                gadgetId,
+                                type.getGadgetId(),
                                 type,
                                 pos,
                                 rot,
@@ -420,6 +457,7 @@ public class BlossomManager {
         var monsterPos = readCampMonsterPosition(source);
         if (monsterPos != null) {
             return new CampPoint(
+                    camp.getId(),
                     groupId,
                     cityId,
                     sectionId,
@@ -488,6 +526,10 @@ public class BlossomManager {
             consumed.put(gadget.getGroupId(), today);
         }
 
+        synchronized (this) {
+            activeCampDay = Integer.MIN_VALUE;
+        }
+        refreshAfterClaim = true;
         var world = scene.getWorld();
         if (world != null && world.getHost() != null) {
             world.getHost().save();
@@ -536,7 +578,7 @@ public class BlossomManager {
 
         player.sendPacket(
                 new PacketBlossomBriefInfoNotify(
-                        isUnlockedFor(player) ? this.buildBriefInfos(List.of()) : List.of()));
+                        this.buildBriefInfos(player, List.of())));
     }
 
     /** The camps the world's host has already harvested, or null when there is no host to store them. */
@@ -609,8 +651,8 @@ public class BlossomManager {
             return;
         }
 
-        var camp = getCamp(group.id);
-        if (camp == null || isCampConsumed(camp) || !isCampActiveToday(camp)) {
+        var camp = getActiveCamps().get(group.id);
+        if (camp == null) {
             return;
         }
 
@@ -710,8 +752,11 @@ public class BlossomManager {
         return (groupId >= 133000000 && region <= 6) ? region + 1 : 0;
     }
 
-    /** The host just reached the unlock rank: place today's camps and show the markers at once. */
+    /** Refresh the schedule when the player unlocks outcrops or opens a new area. */
     public void onUnlocked() {
+        synchronized (this) {
+            activeCampDay = Integer.MIN_VALUE;
+        }
         this.refreshCampsForNewDay();
     }
 
@@ -721,13 +766,10 @@ public class BlossomManager {
      * today's - the map would point at camps with nothing there.
      */
     private void refreshCampsForNewDay() {
-        var camps = getCamps(this.scene.getId());
+        var camps = getActiveCamps();
         var retired = new ArrayList<GameEntity>();
         for (var entity : scene.getEntities().values()) {
-            var camp = getCamp(entity.getGroupId());
-            if (entity instanceof EntityGadget gadget
-                    && camp != null && !isCampActiveToday(camp)
-                    && getBlossomType(gadget.getGadgetId(), gadget.getGroupId()) != null) {
+            if (entity instanceof EntityGadget gadget && shouldSuppressOperator(gadget)) {
                 retired.add(gadget);
             }
         }
@@ -738,8 +780,7 @@ public class BlossomManager {
             createdEntity.removeAll(retired);
         }
 
-        for (var camp : camps) {
-            if (!isCampActiveToday(camp)) continue;
+        for (var camp : camps.values()) {
             var group = this.findLoadedGroup(camp.groupId());
             if (group != null && scene.getScriptManager().getGroupInstanceById(camp.groupId()) != null) {
                 this.onCampGroupLoaded(group);
@@ -757,8 +798,12 @@ public class BlossomManager {
 
     public void onTick() {
         int today = currentBlossomDay();
-        if (today != this.lastBlossomDay) {
+        int rank = getHostBlossomRank();
+        if (scene.getId() == CAMP_SCENE_ID
+                && (today != this.lastBlossomDay || rank != this.lastBlossomRank || refreshAfterClaim)) {
             this.lastBlossomDay = today;
+            this.lastBlossomRank = rank;
+            refreshAfterClaim = false;
             this.refreshCampsForNewDay();
         }
 
@@ -779,14 +824,11 @@ public class BlossomManager {
     }
 
     public void recycleGadgetEntity(List<GameEntity> entities) {
-        for (var entity : entities) {
-            if (entity instanceof EntityGadget gadget) {
-                synchronized (createdEntity) {
-                    createdEntity.remove(gadget);
-                }
-            }
+        boolean removed;
+        synchronized (createdEntity) {
+            removed = createdEntity.removeAll(entities);
         }
-        notifyIcon();
+        if (removed) notifyIcon();
     }
 
     public void initBlossom(EntityGadget gadget) {
@@ -885,9 +927,9 @@ public class BlossomManager {
     }
 
     public void notifyIcon() {
-        var briefs = this.buildBriefInfos(List.of());
-        for (var player : scene.getPlayers()) {
-            player.sendPacket(new PacketBlossomBriefInfoNotify(isUnlockedFor(player) ? briefs : List.of()));
+        if (scene.getId() != CAMP_SCENE_ID) return;
+        for (var player : scene.getWorld().getPlayers()) {
+            this.sendBlossomIcons(player);
         }
     }
 
@@ -925,144 +967,37 @@ public class BlossomManager {
         return found;
     }
 
-    /**
-     * The ley line outcrops the client may show for the given cities (every city when the list is
-     * empty). Two sources are combined:
-     *
-     * <ol>
-     *   <li>the static spawn data, which covers the outcrops of the older nations, and
-     *   <li>the outcrops the scene created from their own camp group. Those are the only ones
-     *       present in the newer nations (Sumeru, Fontaine, Natlan, Snezhnaya), so without them the
-     *       map / handbook list would stay empty there even though the outcrop is right in front of
-     *       the player.
-     * </ol>
-     */
-    public List<BlossomBriefInfoOuterClass.BlossomBriefInfo> buildBriefInfos(
-            List<Integer> cityIds) {
-        final int wl = getWorldLevel();
-        final int worldLevel = (wl < 0) ? 0 : ((wl > 9) ? 9 : wl);
-        final var worldLevelData = GameData.getWorldLevelDataMap().get(worldLevel);
-        final int monsterLevel = (worldLevelData != null) ? worldLevelData.getMonsterLevel() : 1;
-        List<BlossomBriefInfoOuterClass.BlossomBriefInfo> blossoms = new ArrayList<>();
+    /** The outcrop schedule belongs to the overworld even while a player is indoors. */
+    public static BlossomManager forPlayer(Player player) {
+        var scene = player.getScene();
+        var overworld = scene.getWorld().getSceneById(CAMP_SCENE_ID);
+        return (overworld != null ? overworld : scene).getBlossomManager();
+    }
 
-        // 1. The outcrops that come from the static spawn data.
-        // The outcrop gadget check does not change while the server runs, so the spawn data is
-        // narrowed down to those entries once (same order, same duplicates as walking all of it).
-        for (var candidate : spawnBlossomCandidates()) {
-            int sceneId = candidate.sceneId();
-            var spawn = candidate.spawn();
-            // Camps are listed by the camp pass below, which knows whether a camp is up today, where
-            // it stands and whether the host already harvested it. Listing them here as well would
-            // keep a marker alive after a relog, simply because an old spawn data entry still points
-            // at it.
-            if (!this.shouldListSpawnDataBlossom(spawn)) continue;
-            if (blossomConsumed.contains(spawn)) continue;
-            addBriefInfo(blossoms, sceneId, spawn, worldLevel, monsterLevel, cityIds);
+    public List<BlossomBriefInfoOuterClass.BlossomBriefInfo> buildBriefInfos(Player player, List<Integer> cityIds) {
+        if (!isUnlockedFor(player)) return List.of();
+        int worldLevel = Math.max(0, Math.min(9, getWorldLevel()));
+        var worldLevelData = GameData.getWorldLevelDataMap().get(worldLevel);
+        int monsterLevel = worldLevelData == null ? 1 : worldLevelData.getMonsterLevel();
+        var blossoms = new ArrayList<BlossomBriefInfoOuterClass.BlossomBriefInfo>();
+
+        if (scene.getId() != CAMP_SCENE_ID) {
+            for (var candidate : spawnBlossomCandidates()) {
+                if (candidate.sceneId() != scene.getId() || blossomConsumed.contains(candidate.spawn())) continue;
+                addBriefInfo(blossoms, candidate.sceneId(), candidate.spawn(), worldLevel, monsterLevel, cityIds);
+            }
+            return blossoms;
         }
-
-        // 2. The outcrops that only exist as a scene group gadget (every nation's own camps).
-        for (var gadget : snapshotCreatedEntities()) {
-            if (gadget.getSpawnEntry() != null || gadget.getScene() == null
-                    || getCamp(gadget.getGroupId()) != null
-                    || scene.getEntityById(gadget.getId()) != gadget) {
-                // Spawned from the spawn data (already listed above) or already detached.
-                continue;
-            }
-
-            var type = getBlossomType(gadget.getGadgetId(), gadget.getGroupId());
-            if (type == null) {
-                continue;
-            }
-
-            int cityId = getCityIdForGroup(gadget.getGroupId());
-            if (!matchesCity(cityIds, cityId)) {
-                continue;
-            }
-
-            var brief =
-                    buildBriefInfo(
-                            gadget.getScene().getId(),
-                            type,
-                            gadget.getPosition(),
-                            cityId,
-                            worldLevel,
-                            monsterLevel);
-
-            if (brief != null) {
-                blossoms.add(brief);
-            }
-        }
-
-        /*
-         * 3. Every camp of this scene, so the map and the handbook list the outcrops of every nation
-         *    - including the camps the player has not walked past yet.
-         */
-        for (var camp : getCamps(this.scene.getId())) {
-            if (!isCampActiveToday(camp) || isCampConsumed(camp)) {
-                continue;
-            }
-
+        for (var camp : getActiveCamps().values()) {
+            if (!matchesCity(cityIds, camp.cityId()) || !isRefreshAvailable(player, camp.cityId(), camp.type())
+                    || player.getLevel() < GameData.getBlossomGroupsExcelConfigDataMap().get(camp.campId()).getLimitLevel()) continue;
             var campPos = resolveCampPosition(camp);
-            if (campPos == null) {
-                // Nothing in the resources says where this camp stands.
-                continue;
-            }
-
-            int campCityId = getCityIdForGroup(camp.groupId());
-            if (!matchesCity(cityIds, campCityId)) {
-                continue;
-            }
-
-            var campBrief =
-                    buildBriefInfo(
-                            this.scene.getId(),
-                            camp.type(),
-                            campPos,
-                            campCityId,
-                            worldLevel,
-                            monsterLevel);
-
-            if (campBrief != null) {
-                blossoms.add(campBrief);
-            }
+            if (campPos == null) continue;
+            var brief = buildBriefInfo(scene.getId(), camp.type(), campPos, camp.cityId(),
+                    camp.campId(), worldLevel, monsterLevel);
+            if (brief != null) blossoms.add(brief);
         }
-
         return blossoms;
-    }
-
-    private List<EntityGadget> snapshotCreatedEntities() {
-        synchronized (createdEntity) {
-            return new ArrayList<>(createdEntity);
-        }
-    }
-
-    /**
-     * Whether an outcrop from the static spawn data should be listed for the client.
-     *
-     * <p>Camps are normally listed by the camp pass, which also applies the section rotation and the
-     * daily harvest state. This keeps a camp's old spawn data entry from becoming a second marker that
-     * survives a relog - while still using it for camps nothing else can place.
-     */
-    private boolean shouldListSpawnDataBlossom(SpawnDataEntry spawn) {
-        var group = spawn.getGroup();
-        if (group == null || !isBlossomCampGroup(group.getGroupId())) {
-            // Not a camp: the camp pass does not know this outcrop at all.
-            return true;
-        }
-
-        var camp = getCamp(group.getGroupId());
-        if (camp == null) {
-            return true;
-        }
-
-        // A harvested camp stays off the map, and one that is not up today is not offered at all.
-        if (isCampConsumed(camp) || !isCampActiveToday(camp)) {
-            return false;
-        }
-
-        // The camp pass lists it (with its city) whenever it can place it; otherwise this entry is the
-        // only thing that knows where the camp stands.
-        return resolveCampPosition(camp) == null;
     }
 
     private static boolean matchesCity(List<Integer> cityIds, int cityId) {
@@ -1088,9 +1023,8 @@ public class BlossomManager {
             return;
         }
 
-        var brief =
-                buildBriefInfo(
-                        sceneId, type, spawn.getPos(), cityId, worldLevel, monsterLevel);
+        var brief = buildBriefInfo(
+                sceneId, type, spawn.getPos(), cityId, type.getCircleCampId(), worldLevel, monsterLevel);
         if (brief != null) {
             blossoms.add(brief);
         }
@@ -1101,6 +1035,7 @@ public class BlossomManager {
             BlossomType type,
             Position pos,
             int cityId,
+            int campId,
             int worldLevel,
             int monsterLevel) {
         Integer previewReward = getPreviewReward(type, worldLevel);
@@ -1108,14 +1043,15 @@ public class BlossomManager {
             return null;
         }
 
+        var refresh = findRefresh(cityId, type);
         return BlossomBriefInfoOuterClass.BlossomBriefInfo.newBuilder()
                 .setSceneId(sceneId)
                 .setPos(pos.toProto())
                 .setResin(20)
                 .setMonsterLevel(monsterLevel)
                 .setRewardId(previewReward)
-                .setCircleCampId(type.getCircleCampId())
-                .setRefreshId(type.getBlossomChestId())
+                .setCircleCampId(campId)
+                .setRefreshId(refresh != null ? refresh.getId() : type.getBlossomChestId())
                 // The client groups the outcrops by city, so an outcrop without a city id is not
                 // listed in the map / handbook at all.
                 .setCityId(cityId)
@@ -1247,8 +1183,8 @@ public class BlossomManager {
                             items.add(new GameItem(blossomReward.getItemId(), blossomReward.getCount() * multiplier));
                         }
                         it.remove();
-                        recycleGadgetEntity(List.of(gadget));
                         consumeCamp(gadget);
+                        recycleGadgetEntity(List.of(gadget));
                         var spawnEntry = gadget.getSpawnEntry();
                         if (spawnEntry != null) {
                             // Only static spawn data entries can be marked as consumed.

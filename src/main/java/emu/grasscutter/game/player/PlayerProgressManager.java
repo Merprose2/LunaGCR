@@ -10,6 +10,7 @@ import emu.grasscutter.data.excels.OpenStateData;
 import emu.grasscutter.data.excels.TransPointRewardData;
 import emu.grasscutter.data.excels.OpenStateData.OpenStateCondType;
 import emu.grasscutter.database.DatabaseHelper;
+import emu.grasscutter.game.managers.blossom.BlossomManager;
 import emu.grasscutter.game.entity.EntityGadget;
 import emu.grasscutter.game.props.ActionReason;
 import emu.grasscutter.game.quest.enums.*;
@@ -213,7 +214,7 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
             // Ley line outcrops appear on the map and in the world as soon as they unlock
             if (sendNotify && openState == 53 && value != 0 && this.player.getScene() != null) {
                 try {
-                    this.player.getScene().getBlossomManager().onUnlocked();
+                    BlossomManager.forPlayer(this.player).onUnlocked();
                 } catch (RuntimeException e) {
                     Grasscutter.getLogger().warn("Could not show ley line outcrops after unlock", e);
                 }
@@ -502,11 +503,14 @@ public final class PlayerProgressManager extends BasePlayerDataManager {
 
     public void unlockSceneArea(int sceneId, int areaId) {
         // Add the area to the list of unlocked areas in its scene.
-        this.player.getUnlockedSceneAreas(sceneId).add(areaId);
+        boolean unlocked = this.player.getUnlockedSceneAreas(sceneId).add(areaId);
 
         // Send packet.
         this.player.sendPacket(new PacketSceneAreaUnlockNotify(sceneId, areaId));
         ProgressTriggers.onStateChanged(this.player);
+        if (unlocked && sceneId == 3 && this.player.getScene() != null && BlossomManager.isUnlockedFor(this.player)) {
+            BlossomManager.forPlayer(this.player).onUnlocked();
+        }
     }
 
     /**
