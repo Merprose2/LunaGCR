@@ -45,6 +45,8 @@ import org.luaj.vm2.lib.jse.CoerceJavaToLua;
 
 public class SceneScriptManager {
     private static final int COMBAT_CHALLENGE_STARTER = 70350082;
+    private static final int WINDWAIL_STATUE_GUARDIAN_GROUP = 133002114;
+    private static final int WINDWAIL_STATUE_GUARDIAN_CONFIG = 290;
 
     private enum GlidingCourse {
         LICENSE(133001244, 48002, 244200, 6),
@@ -1907,6 +1909,12 @@ public class SceneScriptManager {
     public EntityMonster createMonster(int groupId, int blockId, SceneMonster monster) {
         if (monster == null) {
             return null;
+        }
+
+        if (groupId == WINDWAIL_STATUE_GUARDIAN_GROUP && monster.config_id == WINDWAIL_STATUE_GUARDIAN_CONFIG) {
+            // The statue's script sets this persistent variable after defeating its guardian.
+            var variables = this.getVariables(groupId);
+            if (variables != null && variables.getOrDefault("isoff", 0) == 1) return null;
         }
 
         var data = GameData.getMonsterDataMap().get(monster.monster_id);
