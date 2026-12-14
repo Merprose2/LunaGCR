@@ -322,7 +322,7 @@ public class EntityMonster extends GameEntity {
                                         getConfigId(),
                                         monsterData.getId())
                                 .setSourceEntityId(getId())
-                                .setParam3((int) this.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP))
+                                .setParam3(this.getHpPercentageForScript())
                                 .setEventSource(getConfigId()));
     }
 

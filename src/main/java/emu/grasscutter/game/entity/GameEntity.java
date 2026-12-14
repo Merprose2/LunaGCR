@@ -435,6 +435,13 @@ public abstract class GameEntity {
         }
     }
 
+    protected int getHpPercentageForScript() {
+        float maxHp = this.getFightProperty(FightProperty.FIGHT_PROP_MAX_HP);
+        if (maxHp <= 0f) return 0;
+        float percent = 100f * (this.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP) / maxHp);
+        return Math.max(0, Math.min(100, Math.round(percent)));
+    }
+
     public void runLuaCallbacks(EntityDamageEvent event) {
         if (entityController != null) {
             entityController.onBeHurt(this, event.getAttackElementType(), true);

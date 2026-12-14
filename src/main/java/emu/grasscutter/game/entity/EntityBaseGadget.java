@@ -68,7 +68,7 @@ public abstract class EntityBaseGadget extends GameEntity {
                                         getConfigId(),
                                         getGadgetId())
                                 .setSourceEntityId(getId())
-                                .setParam3((int) this.getFightProperty(FightProperty.FIGHT_PROP_CUR_HP))
+                                .setParam3(this.getHpPercentageForScript())
                                 .setEventSource(getConfigId()));
 
         var challenge = getScene().getChallenge();
