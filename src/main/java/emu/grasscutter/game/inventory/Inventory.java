@@ -321,6 +321,10 @@ public class Inventory extends BasePlayerManager implements Iterable<GameItem> {
         if (data.isUseOnGain()) {
             var params = new UseItemParams(this.player, data.getUseTarget());
             params.usedItemId = data.getId();
+            if (data.getItemUseActions() != null && data.getItemUseActions().stream()
+                    .anyMatch(action -> action.getItemUseOp() == ItemUseOp.ITEM_USE_OPEN_RANDOM_CHEST)) {
+                params.count = item.getCount();
+            }
             this.player.getServer().getInventorySystem().useItemDirect(data, params);
             return null;
         }

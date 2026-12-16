@@ -7,8 +7,7 @@ import emu.grasscutter.game.inventory.ItemType;
 import emu.grasscutter.game.props.*;
 
 import java.util.ArrayList;
-import java.util.Objects;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class ItemUseOpenRandomChest extends ItemUseInt {
     public ItemUseOpenRandomChest(String[] useParam) {
@@ -30,16 +29,19 @@ public class ItemUseOpenRandomChest extends ItemUseInt {
         for (var itemParamData : data) {
             var itemData = GameData.getItemDataMap().getOrDefault(itemParamData.getItemId(), null);
             if (itemData != null) {
-                if (Objects.requireNonNull(itemData.getItemType()) == ItemType.ITEM_RELIQUARY) {
+                if (itemData.getItemType() == ItemType.ITEM_RELIQUARY) {
                     reliquaryItems.add(itemParamData);
                 } else {
-                    rewardItems.add(new GameItem(itemParamData));
+                    rewardItems.add(new GameItem(itemData, itemParamData.getCount() * params.count));
                 }
             }
         }
 
         if (!reliquaryItems.isEmpty()) {
-            rewardItems.add(new GameItem(reliquaryItems.get(new Random().nextInt(reliquaryItems.size()))));
+            var random = ThreadLocalRandom.current();
+            for (int i = 0; i < params.count; i++) {
+                rewardItems.add(new GameItem(reliquaryItems.get(random.nextInt(reliquaryItems.size()))));
+            }
         }
 
 
