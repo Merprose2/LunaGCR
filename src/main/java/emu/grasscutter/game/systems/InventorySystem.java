@@ -903,6 +903,17 @@ public class InventorySystem extends BaseGameSystem {
             int count,
             int optionId,
             boolean isEnterMpDungeonTeam) {
+        return useItem(player, targetGuid, itemGuid, count, optionId, List.of(), isEnterMpDungeonTeam);
+    }
+
+    public synchronized GameItem useItem(
+            Player player,
+            long targetGuid,
+            long itemGuid,
+            int count,
+            int optionId,
+            List<Integer> optionIds,
+            boolean isEnterMpDungeonTeam) {
         Grasscutter.getLogger().debug("Attempting to use item from inventory");
         Avatar target = player.getAvatars().getAvatarByGuid(targetGuid);
         GameItem item = player.getInventory().getItemByGuid(itemGuid);
@@ -915,6 +926,7 @@ public class InventorySystem extends BaseGameSystem {
                 new UseItemParams(
                         player, itemData.getUseTarget(), target, count, optionId, isEnterMpDungeonTeam);
         params.usedItemId = item.getItemId();
+        params.optionIds = optionIds;
         if (useItemDirect(itemData, params)) {
             player.getInventory().removeItem(item, count);
             var actions = itemData.getItemUseActions();

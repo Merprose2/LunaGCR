@@ -18,9 +18,10 @@ public class HandlerUseItemReq extends PacketHandler {
         // Fallback: older/normal option_idx field.
         int selectedOptionIdx = req.getOptionIdx();
 
-        // Selectable boxes appear to send the real selected option here, using a 1-based flattened option index.
-        if (req.getOptionIdxListCount() > 0) {
-            selectedOptionIdx = req.getOptionIdxList(0) - 1;
+        // Selectable boxes send one-based flattened option indices.
+        var selectedOptions = req.getOptionIdxListList().stream().map(index -> index - 1).toList();
+        if (!selectedOptions.isEmpty()) {
+            selectedOptionIdx = selectedOptions.get(0);
         }
 
         GameItem useItem =
@@ -33,6 +34,7 @@ public class HandlerUseItemReq extends PacketHandler {
                                 req.getGuid(),
                                 count,
                                 selectedOptionIdx,
+                                selectedOptions,
                                 req.getIsEnterMpDungeonTeam());
 
         if (useItem != null) {

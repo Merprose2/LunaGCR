@@ -5,6 +5,10 @@ import emu.grasscutter.game.props.ItemUseOp;
 
 public class ItemUseAction {
     public static ItemUseAction fromItemUseData(ItemUseData data) {
+        return fromItemUseData(data, 0);
+    }
+
+    public static ItemUseAction fromItemUseData(ItemUseData data, int itemId) {
         var useParam = data.getUseParam();
         return switch (data.getUseOp()) {
             case ITEM_USE_NONE -> null;
@@ -22,7 +26,7 @@ public class ItemUseAction {
             case ITEM_USE_GAIN_FLYCLOAK -> new ItemUseGainFlycloak(useParam); // TODO - real success/fail
             case ITEM_USE_GAIN_NAME_CARD -> new ItemUseGainNameCard(useParam);
             case ITEM_USE_UNLOCK_AVATAR_TRACE -> new ItemUseGainTraceEffect(useParam);
-            case ITEM_USE_CHEST_SELECT_ITEM -> new ItemUseChestSelectItem(useParam);
+            case ITEM_USE_CHEST_SELECT_ITEM -> new ItemUseChestSelectItem(useParam, itemId);
             case ITEM_USE_ADD_SELECT_ITEM -> new ItemUseAddSelectItem(useParam);
             case ITEM_USE_GRANT_SELECT_REWARD -> new ItemUseGrantSelectReward(useParam);
             case ITEM_USE_COMBINE_ITEM -> new ItemUseCombineItem(useParam);

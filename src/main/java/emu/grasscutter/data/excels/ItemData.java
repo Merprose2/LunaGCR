@@ -144,7 +144,7 @@ public class ItemData extends GameResource {
             this.itemUseActions =
                     this.itemUse.stream()
                             .filter(x -> x.getUseOp() != ItemUseOp.ITEM_USE_NONE)
-                            .map(ItemUseAction::fromItemUseData)
+                            .map(use -> ItemUseAction.fromItemUseData(use, this.id))
                             .filter(Objects::nonNull)
                             .toList();
         }
