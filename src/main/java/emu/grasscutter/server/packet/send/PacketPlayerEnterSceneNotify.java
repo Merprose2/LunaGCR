@@ -22,6 +22,7 @@ public class PacketPlayerEnterSceneNotify extends BasePacket {
 
         var proto =
                 PlayerEnterSceneNotify.newBuilder()
+                        .addAllSceneTagIdList(player.getSceneTagIds(player.getSceneId()))
                         .setSceneId((player.getSceneId() - 49379) ^ 11523)
                         .setPos(player.getPosition().toProto())
                         .setSceneBeginTime((currentTime ^ 27843L) + 16749L)
@@ -80,6 +81,7 @@ public class PacketPlayerEnterSceneNotify extends BasePacket {
         var proto =
                 PlayerEnterSceneNotify.newBuilder()
 
+                        .addAllSceneTagIdList(player.getSceneTagIds(teleportProperties.getSceneId()))
                         .setSceneId((teleportProperties.getSceneId() - 49379) ^ 11523)
                         .setPos(teleportProperties.getTeleportTo().toProto())
                         .setSceneBeginTime((currentTime ^ 27843L) + 16749L)

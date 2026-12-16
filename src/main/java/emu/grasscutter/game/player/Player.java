@@ -89,6 +89,13 @@ public class Player implements PlayerHook, FieldFetch {
     @Getter private String signature;
     @Getter private int headImage;
     @Getter private Map<Integer, Set<Integer>> sceneTags;
+
+    /** The scene tags currently active in a scene, as a sorted snapshot. */
+    public List<Integer> getSceneTagIds(int sceneId) {
+        var tags = this.sceneTags == null ? null : this.sceneTags.get(sceneId);
+        if (tags == null) return List.of();
+        return new ArrayList<>(new TreeSet<>(tags));
+    }
     @Getter private int nameCardId = 210001;
     @Getter private Position position;
     @Getter @Setter private Position prevPos;
