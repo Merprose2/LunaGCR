@@ -450,6 +450,7 @@
       "available_three_stars": "可獲得的 3 星物品"
     },
     "records": {
+      "weapon": "武器",
       "wish_type": "選擇祈願類型",
       "title": "祈願記錄",
       "date": "日期",

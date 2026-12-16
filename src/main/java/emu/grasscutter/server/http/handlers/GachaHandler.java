@@ -4,10 +4,13 @@ import static emu.grasscutter.utils.lang.Language.translate;
 
 import com.google.gson.JsonObject;
 import emu.grasscutter.Grasscutter;
+import emu.grasscutter.data.GameData;
 import emu.grasscutter.database.DatabaseHelper;
 import emu.grasscutter.game.player.Player;
+import emu.grasscutter.game.inventory.ItemType;
 import emu.grasscutter.server.http.Router;
 import emu.grasscutter.utils.*;
+import emu.grasscutter.utils.lang.Language;
 import io.javalin.Javalin;
 import io.javalin.http.*;
 import java.io.IOException;
@@ -92,7 +95,7 @@ public final class GachaHandler implements Router {
         }
 
         // Add translated title etc. to the page.
-        var locale = account.getLocale();
+        var locale = Objects.requireNonNullElse(account.getLocale(), Locale.US);
         template =
                 template
                         .replace("{{TITLE}}", translate(locale, "gacha.details.title"))
@@ -160,6 +163,23 @@ public final class GachaHandler implements Router {
         var threeStarItems = new LinkedHashSet<String>();
         Arrays.stream(banner.getFallbackItems3()).forEach(i -> threeStarItems.add(Integer.toString(i)));
         template = template.replace("{{THREE_STARS}}", "[" + String.join(",", threeStarItems) + "]");
+
+        // The saved mappings can predate the currently loaded game data.
+        var weaponNames = new JsonObject();
+        String language = Utils.getLanguageCode(locale);
+        String weaponLabel = translate(locale, "gacha.records.weapon");
+        for (var pool : List.of(fiveStarItems, fourStarItems, threeStarItems)) {
+            for (String id : pool) {
+                var item = GameData.getItemDataMap().get(Integer.parseInt(id));
+                if (item == null || item.getItemType() != ItemType.ITEM_WEAPON) continue;
+                var names = Language.getTextMapKey(item.getNameTextMapHash());
+                String name = names == null ? id : names.getGC(language);
+                if (name.startsWith("[N/A]")) name = id;
+                name = name.replaceFirst("^\\[[A-Z]{2,3}\\] - ", "");
+                weaponNames.addProperty(id, name + " (" + weaponLabel + ")");
+            }
+        }
+        template = template.replace("{{WEAPON_NAMES}}", weaponNames.toString().replace("<", "\\u003c"));
 
         // Done.
         ctx.contentType(ContentType.TEXT_HTML);

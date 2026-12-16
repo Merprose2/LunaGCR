@@ -450,6 +450,7 @@
       "available_three_stars": "획득 가능한 3성 아이템"
     },
     "records": {
+      "weapon": "무기",
       "wish_type": "기원 유형 선택",
       "title": "가챠 기록",
       "date": "날짜",

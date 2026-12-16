@@ -91,11 +91,15 @@
     var fourStarItems = {{FOUR_STARS}};
 
     var threeStarItems = {{THREE_STARS}};
+    var weaponNames = {{WEAPON_NAMES}};
 
     var mappings = window.mappings || {};
     var lang = "{{LANGUAGE}}".toLowerCase();
 
     function getNameForId(itemId) {
+        if (weaponNames[itemId] != null) {
+            return weaponNames[itemId];
+        }
         if (mappings[lang] != null && mappings[lang][itemId] != null) {
             return mappings[lang][itemId][0];
         } else if (mappings["en-us"] != null && mappings["en-us"][itemId] != null) {
