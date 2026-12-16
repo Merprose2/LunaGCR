@@ -490,8 +490,6 @@ public class World implements Iterable<Player> {
                 newScene.setDontDestroyWhenEmpty(keptWhenEmpty);
             }
 
-            player.getTeamManager().applyAbilities(newScene);
-
             // Dungeon
             // Dungeon system is handling this already
             // if(dungeonData!=null){

@@ -389,6 +389,19 @@ public class EntityAvatar extends GameEntity {
             }
         }
 
+        var sceneData = this.getScene().getSceneData();
+        var levelConfig = GameData.getConfigLevelEntityDataMap().get(sceneData.getLevelEntityConfig());
+        if (levelConfig != null && levelConfig.getAvatarAbilities() != null) {
+            for (var ability : levelConfig.getAvatarAbilities()) {
+                String name = ability.getAbilityName();
+                if (name == null || name.isEmpty()) continue;
+                abilityControlBlock.addAbilityEmbryoList(AbilityEmbryo.newBuilder()
+                        .setAbilityId(++embryoId)
+                        .setAbilityNameHash(Utils.abilityHash(name))
+                        .setAbilityOverrideNameHash(GameConstants.DEFAULT_ABILITY_NAME));
+            }
+        }
+
         boolean inNatlan = this.getPlayer().getTeamManager().isInNatlan();
         int phlogistonHash = Utils.abilityHash("DynamicAbility_Phlogiston");
         for (int id : GameConstants.DEFAULT_ABILITY_HASHES) {

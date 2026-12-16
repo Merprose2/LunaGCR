@@ -684,6 +684,7 @@ public class Scene {
         player.setSceneId(this.getId());
         player.setScene(this);
 
+        player.getTeamManager().setSceneSpecifiedTeam(this);
         this.setupPlayerAvatars(player);
 		this.applySeiraiFallbackWeather(player, false);
 		this.applyDragonspineFallbackWeather(player, false);
@@ -779,7 +780,7 @@ public class Scene {
                 || player.getTeamManager().getCurrentCharacterIndex() < 0) {
             player
                     .getTeamManager()
-                    .setCurrentCharacterIndex(player.getTeamManager().getCurrentCharacterIndex() - 1);
+                    .setCurrentCharacterIndex(0);
         }
     }
 

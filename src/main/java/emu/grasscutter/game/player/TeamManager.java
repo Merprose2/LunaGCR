@@ -52,6 +52,7 @@ public final class TeamManager extends BasePlayerDataManager {
     @Transient private List<TeamInfo> temporaryTeam;
     /** Party forced by a quest (QUEST_EXEC_LOCK_AVATAR_TEAM): the main character only. */
     @Transient private TeamInfo questLockedTeam;
+    @Transient private TeamInfo sceneSpecifiedTeam;
     @Transient @Getter @Setter private boolean usingTrialTeam;
     @Transient @Getter @Setter private TeamInfo trialAvatarTeam;
 
@@ -179,6 +180,9 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
     }
 
     public TeamInfo getCurrentTeamInfo() {
+        if (this.sceneSpecifiedTeam != null) {
+            return this.sceneSpecifiedTeam;
+        }
         // The index and the list are both transient and set by different packets - the abyss picks
         // teams in TowerTeamSelectReq and uses one in TowerEnterLevelReq - so a client that enters
         // without selecting first, or that restarts a floor, can leave the index set with no list
@@ -1333,52 +1337,20 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
         }
     }
 
-    public void applyAbilities(Scene scene) {
-        try {
-            var levelEntityConfig = scene.getSceneData().getLevelEntityConfig();
-            var config = GameData.getConfigLevelEntityDataMap().get(levelEntityConfig);
-            if (config == null) return;
-
-            var avatars = this.getPlayer().getAvatars();
-            var avatarIds = scene.getSceneData().getSpecifiedAvatarList();
-            var specifiedAvatarList = this.getActiveTeam();
-
-            if (avatarIds != null && avatarIds.size() > 0) {
-
-                specifiedAvatarList.clear();
-                for (int id : avatarIds) {
-                    var avatar = avatars.getAvatarById(id);
-                    if (avatar == null) continue;
-
-                    specifiedAvatarList.add(
-                        EntityCreationEvent.call(
-                            EntityAvatar.class,
-                            new Class<?>[] {Scene.class, Avatar.class},
-                            new Object[] {scene, avatar}));
-                }
-            }
-
-            for (var entityAvatar : specifiedAvatarList) {
-                var avatarData = entityAvatar.getAvatar().getAvatarData();
-                if (avatarData == null) {
-                    continue;
-                }
-
-                avatarData.buildEmbryo();
-                if (config.getAvatarAbilities() == null) {
-                    continue;
-
-                }
-
-                for (var abilities : config.getAvatarAbilities()) {
-                    avatarData.getAbilities().add(Utils.abilityHash(abilities.getAbilityName()));
-                }
-            }
-        } catch (Exception e) {
-            Grasscutter.getLogger()
-                .error(
-                    "Error applying level entity config for scene {}", scene.getSceneData().getId(), e);
+    public void setSceneSpecifiedTeam(Scene scene) {
+        this.sceneSpecifiedTeam = null;
+        var data = scene.getSceneData();
+        var ids = data.getSpecifiedAvatarList();
+        if (ids == null || ids.isEmpty()
+                || !GameData.getConfigLevelEntityDataMap().containsKey(data.getLevelEntityConfig())) {
+            return;
         }
+
+        var ownedIds = new ArrayList<Integer>();
+        for (int id : ids) {
+            if (this.getPlayer().getAvatars().getAvatarById(id) != null) ownedIds.add(id);
+        }
+        if (!ownedIds.isEmpty()) this.sceneSpecifiedTeam = new TeamInfo(ownedIds);
     }
 
     public List<Integer> getTrialAvatarParam(int trialAvatarId) {
@@ -1624,6 +1596,7 @@ public AbilityControlBlockOuterClass.AbilityControlBlock getAbilityControlBlock(
     }
 
 	public boolean isUsingTemporaryTeam() {
-		return this.useTemporarilyTeamIndex >= 0 || this.questLockedTeam != null;
+		return this.useTemporarilyTeamIndex >= 0 || this.questLockedTeam != null
+                || this.sceneSpecifiedTeam != null;
 	}
 }
