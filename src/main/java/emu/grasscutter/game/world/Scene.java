@@ -2070,6 +2070,11 @@ public class Scene {
                 activeGroups.add(camp.left());
             }
         }
+        for (var camp : this.blossomManager.getScheduledCamps()) {
+            if (camp.pos() != null && distance2d(playerPosition, camp.pos()) <= campRange) {
+                activeGroups.add(camp.groupId());
+            }
+        }
 
         // 2. Query spatial RTree blocks ONLY for newer regions (Sumeru, Fontaine, Natlan, Snezhnaya).
         // Older regions (Mondstadt, Liyue, Inazuma) already have their groups indexed in grids,

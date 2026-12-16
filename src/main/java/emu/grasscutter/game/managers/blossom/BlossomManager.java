@@ -225,6 +225,10 @@ public class BlossomManager {
         activeCamps = Collections.unmodifiableMap(chosen);
         activeCampDay = day;
         activeCampRank = rank;
+        if (scene.getId() == CAMP_SCENE_ID) {
+            Grasscutter.getLogger().info("Ley line schedule for host {} at AR {} on day {}: {}",
+                    host.getUid(), rank, day, chosen.values().stream().map(CampPoint::campId).toList());
+        }
         return activeCamps;
     }
 
@@ -588,24 +592,9 @@ public class BlossomManager {
         return host == null ? null : host.getBlossomConsumedCamps();
     }
 
-    /** Is a blossom of this type already standing this close to the given position? */
-    private boolean hasBlossomNear(Position pos, BlossomType type, float radius) {
-        float radiusSquared = radius * radius;
-        for (var entity : Map.copyOf(scene.getEntities()).values()) {
-            if (!(entity instanceof EntityGadget gadget)
-                    || gadget.getGadgetId() != type.getGadgetId()) {
-                continue;
-            }
-
-            var other = gadget.getPosition();
-            float dx = pos.getX() - other.getX();
-            float dy = pos.getY() - other.getY();
-            float dz = pos.getZ() - other.getZ();
-            if (dx * dx + dy * dy + dz * dz <= radiusSquared) {
-                return true;
-            }
-        }
-        return false;
+    /** The scheduled camps with explicit operator positions from their scripts. */
+    public Collection<CampPoint> getScheduledCamps() {
+        return getActiveCamps().values();
     }
 
     /** Where a camp stands: from its script, or from the group the scene has loaded. */
@@ -653,21 +642,25 @@ public class BlossomManager {
 
         var camp = getActiveCamps().get(group.id);
         if (camp == null) {
+            Grasscutter.getLogger().info("Ley line group {} skipped: no scheduled camp at AR {}.",
+                    group.id, getHostBlossomRank());
             return;
         }
 
         // A suite of the group may already carry the operator, and the player may already be in the
         // encounter - in both cases there is nothing to add.
-        if (scene.getEntityByConfigId(camp.configId(), camp.groupId()) instanceof EntityGadget) {
+        if (scene.getEntityByConfigId(camp.configId(), camp.groupId()) instanceof EntityGadget active
+                && active.getGadgetId() == camp.gadgetId()) {
+            Grasscutter.getLogger().info("Ley line camp {} skipped: operator {} already exists.",
+                    camp.campId(), camp.configId());
             return;
         }
 
         // Camps without an operator in their script are placed where their group stands.
         var pos = camp.pos() != null ? camp.pos() : group.pos;
         if (pos == null) {
-            return;
-        }
-        if (this.hasBlossomNear(pos, camp.type(), 12f)) {
+            Grasscutter.getLogger().info("Ley line camp {} skipped: operator position is unavailable.",
+                    camp.campId());
             return;
         }
 
@@ -678,6 +671,7 @@ public class BlossomManager {
                         pos,
                         camp.rot() != null ? camp.rot() : new Position());
         gadget.setGroupId(camp.groupId());
+        gadget.setBlockId(group.block_id);
         gadget.setConfigId(camp.configId());
         gadget.setState(0);
 
@@ -685,11 +679,14 @@ public class BlossomManager {
         scene.addEntity(gadget);
 
         Grasscutter.getLogger()
-                .debug(
-                        "Blossom camp {} ({}) is active at {}.",
+                .info(
+                        "Ley line camp {}, group {}, operator {} at {}: in scene={}, suppressed={}.",
+                        camp.campId(),
                         camp.groupId(),
-                        camp.type(),
-                        pos);
+                        camp.configId(),
+                        pos,
+                        scene.isInScene(gadget),
+                        shouldSuppressOperator(gadget));
     }
 
     /** Is this scene group one of the ley line outcrop camps? */
@@ -784,6 +781,9 @@ public class BlossomManager {
             var group = this.findLoadedGroup(camp.groupId());
             if (group != null && scene.getScriptManager().getGroupInstanceById(camp.groupId()) != null) {
                 this.onCampGroupLoaded(group);
+            } else {
+                Grasscutter.getLogger().info("Ley line camp {}, group {} waiting for group load.",
+                        camp.campId(), camp.groupId());
             }
         }
         this.notifyIcon();
@@ -857,7 +857,7 @@ public class BlossomManager {
         int worldLevel = getWorldLevel();
         if (!(gadget.getContent() instanceof GadgetWorktop gadgetWorktop)) {
             Grasscutter.getLogger()
-                    .debug("Blossom gadget {} has no worktop content, skipping it.", id);
+                    .info("Ley line group {}, gadget {} has no worktop content.", gadget.getGroupId(), id);
             return;
         }
         gadgetWorktop.addWorktopOptions(new int[] {187});
