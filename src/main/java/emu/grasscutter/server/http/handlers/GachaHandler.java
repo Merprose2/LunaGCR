@@ -37,7 +37,7 @@ public final class GachaHandler implements Router {
         try {
             page = Integer.parseInt(Objects.toString(ctx.queryParam("p"), "0"));
             gachaType = Integer.parseInt(
-                    Objects.toString(ctx.queryParam("gachaType"), "0"));
+                    Objects.toString(ctx.queryParam("gachaType"), "200"));
         } catch (NumberFormatException e) {
             ctx.status(400).result("Invalid Wish history query.");
             return;
@@ -55,7 +55,7 @@ public final class GachaHandler implements Router {
         var records = data.get("records").getAsString();
         var maxPage = data.get("maxPage").getAsLong();
 
-        var locale = account.getLocale();
+        var locale = Objects.requireNonNullElse(account.getLocale(), Locale.US);
         var template =
                 new String(
                                 FileUtils.read(FileUtils.getDataPath("gacha/records.html")), StandardCharsets.UTF_8)
@@ -65,9 +65,10 @@ public final class GachaHandler implements Router {
                         .replace("{{DATE}}", translate(locale, "gacha.records.date"))
                         .replace("{{ITEM}}", translate(locale, "gacha.records.item"))
                         .replace("{{TYPE}}", translate(locale, "gacha.records.type"))
+                        .replace("{{WISH_TYPE}}", translate(locale, "gacha.records.wish_type"))
                         .replace("{{CHARACTER}}", translate(locale, "gacha.records.character"))
                         .replace("{{WEAPON}}", translate(locale, "gacha.records.weapon"))
-                        .replace("{{LANGUAGE}}", Utils.getLanguageCode(account.getLocale()));
+                        .replace("{{LANGUAGE}}", Utils.getLanguageCode(locale));
         ctx.contentType(ContentType.TEXT_HTML);
         ctx.result(template);
     }

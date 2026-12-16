@@ -450,6 +450,7 @@
       "available_three_stars": "Objetos de 3 estrellas disponibles"
     },
     "records": {
+      "wish_type": "Seleccionar tipo de Deseo",
       "title": "Historial de Gacha",
       "date": "Fecha",
       "item": "Objeto"

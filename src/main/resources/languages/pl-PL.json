@@ -450,6 +450,7 @@
       "available_three_stars": "Dostępne 3-gwiazdkowe przedmioty"
     },
     "records": {
+      "wish_type": "Wybierz rodzaj życzenia",
       "title": "Rekordy gracza",
       "date": "Data",
       "item": "Przedmiot"

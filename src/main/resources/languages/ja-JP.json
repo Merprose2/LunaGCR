@@ -450,6 +450,7 @@
       "available_three_stars": "入手可能な星3アイテム"
     },
     "records": {
+      "wish_type": "祈願タイプを選択",
       "title": "ガチャ履歴",
       "date": "日付",
       "item": "時間"

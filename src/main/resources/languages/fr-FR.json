@@ -450,6 +450,7 @@
       "available_three_stars": "Objets 3 étoiles disponibles"
     },
     "records": {
+      "wish_type": "Choisir le type de vœu",
       "title": "Historique de voeux",
       "date": "Date.",
       "item": "Objet"

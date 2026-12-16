@@ -450,6 +450,7 @@
       "available_three_stars": "可获得的3星物品"
     },
     "records": {
+      "wish_type": "选择祈愿类型",
       "title": "祈愿记录",
       "date": "日期",
       "item": "物品"

@@ -436,6 +436,7 @@
       "available_three_stars": "Oggetti disponibili a 3 stelle"
     },
     "records": {
+      "wish_type": "Seleziona il tipo di desiderio",
       "title": "Cronologia Gacha",
       "date": "Data",
       "item": "Oggetto"

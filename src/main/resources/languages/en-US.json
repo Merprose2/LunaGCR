@@ -529,6 +529,7 @@
       "date": "Date",
       "item": "Item",
       "type": "Item Type",
+      "wish_type": "Select Wish Type",
       "character": "Character",
       "weapon": "Weapon"
     }

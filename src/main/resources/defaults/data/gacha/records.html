@@ -79,6 +79,16 @@
 <div class="content">
     <div class="container">
         <h2 class="mb-5">{{TITLE}}</h2>
+        <div class="form-group">
+            <label for="wish-type">{{WISH_TYPE}}</label>
+            <select id="wish-type" class="form-control">
+                <option value="100">Beginners' Wish</option>
+                <option value="200">Standard Wish</option>
+                <option value="301">Character Event Wish</option>
+                <option value="302">Weapon Event Wish</option>
+                <option value="500">Chronicled Wish</option>
+            </select>
+        </div>
         <table class="table table-striped custom-table" id="container">
             <thead>
             <tr>
@@ -143,7 +153,24 @@
         });
 
         // Set up pagination buttons.
-        var page = parseInt(new window.URLSearchParams(window.location.search).get("p"));
+        var params = new URLSearchParams(window.location.search);
+        var wishType = document.getElementById("wish-type");
+        var currentType = params.get("gachaType");
+        wishType.value = currentType === "400" ? "301" : currentType || "200";
+        for (var option of wishType.options) {
+            var label = (itemMappings[lang] || {})[option.value] || defaultMappings[option.value];
+            if (typeof label === "string" && !label.startsWith("[N/A]")) {
+                option.textContent = label;
+            }
+        }
+        wishType.addEventListener("change", function () {
+            var href = new URL(window.location);
+            href.searchParams.set("gachaType", wishType.value);
+            href.searchParams.delete("p");
+            window.location.assign(href.toString());
+        });
+
+        var page = parseInt(params.get("p"));
         if (!page) {
             page = 0;
         }
