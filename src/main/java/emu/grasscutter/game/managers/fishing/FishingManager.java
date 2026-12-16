@@ -3,6 +3,7 @@ package emu.grasscutter.game.managers.fishing;
 import emu.grasscutter.data.GameData;
 import emu.grasscutter.data.GameDepot;
 import emu.grasscutter.data.ResourceLoader.AvatarConfig;
+import emu.grasscutter.data.excels.codex.CodexAnimalData;
 import emu.grasscutter.data.excels.fishing.*;
 import emu.grasscutter.game.entity.*;
 import emu.grasscutter.game.inventory.GameItem;
@@ -233,6 +234,8 @@ public class FishingManager {
             }
 
             EntityMonster caughtFish = this.hookedFish;
+            player.getCodex().checkAnimal(
+                    caughtFish, CodexAnimalData.CountType.CODEX_COUNT_TYPE_FISH);
             player.getScene()
                     .removeEntity(caughtFish, VisionType.VisionType_VISION_FISH_QTE_SUCC);
 

@@ -123,9 +123,13 @@ public class PlayerCodex {
             if (codexAnimal == null) return;
 
             val animalCountType = codexAnimal.getCountType();
-            if (animalCountType != countType && animalCountType != null) return;
-
-            this.getUnlockedAnimal().merge(monsterId, 1, (i, j) -> i + 1);
+            if (animalCountType == CodexAnimalData.CountType.CODEX_COUNT_TYPE_NONE) {
+                // Encounters with these animals unlock an entry once, without counting catches or kills.
+                if (this.getUnlockedAnimal().putIfAbsent(monsterId, 1) != null) return;
+            } else {
+                if (animalCountType != countType && animalCountType != null) return;
+                this.getUnlockedAnimal().merge(monsterId, 1, Integer::sum);
+            }
 
             player.save();
             this.player.sendPacket(new PacketCodexDataUpdateNotify(3, monsterId));
