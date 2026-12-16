@@ -434,10 +434,28 @@ public class GameQuest {
         if (this.getQuestData().getTrialAvatarList() != null) {
             this.getQuestData()
                     .getTrialAvatarList()
+                    .stream()
+                    .filter(trialId -> !keepsTrialAvatarAfterPlotBranch(trialId))
                     .forEach(t -> this.getOwner().getTeamManager().removeTrialAvatar(t));
         }
 
         Grasscutter.getLogger().debug("Quest {} is failed", subQuestId);
+    }
+
+    private boolean keepsTrialAvatarAfterPlotBranch(int trialId) {
+        // Choosing another dialogue path can fail a plot step while the quest continues.
+        var failConditions = this.getQuestData().getFailCond();
+        if (failConditions == null || failConditions.stream()
+                .noneMatch(condition -> condition.getType() == QuestContent.QUEST_CONTENT_NOT_FINISH_PLOT)) {
+            return false;
+        }
+        String id = Integer.toString(trialId);
+        return this.getMainQuest().getChildQuests().values().stream()
+                .filter(step -> step != this && step.getState() != QuestState.QUEST_STATE_FINISHED)
+                .flatMap(step -> step.getQuestData().getFinishExec().stream())
+                .anyMatch(exec -> exec.getType() == QuestExec.QUEST_EXEC_REMOVE_TRIAL_AVATAR
+                        && exec.getParam() != null && exec.getParam().length > 0
+                        && id.equals(exec.getParam()[0]));
     }
 
     // Return true if it did the rewind
