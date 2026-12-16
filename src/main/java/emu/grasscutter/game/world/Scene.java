@@ -1544,6 +1544,14 @@ public class Scene {
         return defaultLevel;
     }
 
+    public int getLevelForMonster(int groupId, int configId, int defaultLevel) {
+        if (getId() == 3 && getWorld().getWorldLevel() == 0 && getHost() != null) {
+            var dailyTasks = getHost().getDailyTaskManager();
+            if (dailyTasks != null) defaultLevel += dailyTasks.getGroupLevelRevision(groupId);
+        }
+        return getLevelForMonster(configId, defaultLevel);
+    }
+
     public void checkNpcGroup() {
         Set<SceneNpcBornEntry> npcBornEntries = ConcurrentHashMap.newKeySet();
         for (Player player : this.getPlayers()) {

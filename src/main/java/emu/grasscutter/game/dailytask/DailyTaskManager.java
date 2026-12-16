@@ -1202,6 +1202,12 @@ public class DailyTaskManager {
                 .orElse(null);
     }
 
+    public int getGroupLevelRevision(int groupId) {
+        if (this.getDailyTaskByGroupId(groupId) == null) return 0;
+        var band = this.getCurrentLevelData();
+        return band == null ? 0 : band.getGroupReviseLevel();
+    }
+
     public int getRewardId(int taskRewardId) {
         DailyTaskLevelData levelData = this.getCurrentLevelData();
 

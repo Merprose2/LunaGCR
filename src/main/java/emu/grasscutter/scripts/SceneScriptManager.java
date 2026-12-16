@@ -1920,7 +1920,7 @@ public class SceneScriptManager {
         }
 
         // Calculate level
-        int level = getScene().getLevelForMonster(monster.config_id, monster.level);
+        int level = getScene().getLevelForMonster(groupId, monster.config_id, monster.level);
 
         // Spawn mob
         EntityMonster entity = new EntityMonster(getScene(), data, monster.pos, monster.rot, level);
@@ -1973,7 +1973,7 @@ public class SceneScriptManager {
 		Position spawnPos = pos != null ? pos : monster.pos;
 		Position spawnRot = rot != null ? rot : monster.rot;
 
-		int level = getScene().getLevelForMonster(monster.config_id, monster.level);
+		int level = getScene().getLevelForMonster(group.id, monster.config_id, monster.level);
 
 		EntityMonster entity = new EntityMonster(getScene(), data, spawnPos, spawnRot, level);
 		entity.setGroupId(group.id);
