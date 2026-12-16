@@ -387,6 +387,7 @@ public class DailyTaskManager {
 										data.getCityId()
 												== selectedCityId)
 						.filter(DailyTaskManager::isSupportedTask)
+						.filter(this::isTaskAreaAccessible)
 						.collect(
 								java.util.stream.Collectors.toCollection(
 										ArrayList::new));
@@ -947,6 +948,15 @@ public class DailyTaskManager {
 		return supportedCities.get(
 				ThreadLocalRandom.current()
 						.nextInt(supportedCities.size()));
+	}
+
+	private boolean isTaskAreaAccessible(DailyTaskData task) {
+		if (!GAME_OPTIONS.questing.enabled || !task.getNewGroupVec().contains(133007231)) {
+			return true;
+		}
+		// Hurdle clears the wind barrier in group 133007001 when this step finishes.
+		var barrierQuest = this.player.getQuestManager().getQuestById(38803);
+		return barrierQuest != null && barrierQuest.getState() == QuestState.QUEST_STATE_FINISHED;
 	}
 
 	public int getActiveCityId() {
