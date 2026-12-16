@@ -63,6 +63,7 @@ public final class WireRemap {
         // ChapterStateNotify's two requirement messages cannot be paired with the two
         // differently named 7.0 types by type alone. Keep them unmapped.
         // client field, server field
+        recv(PacketOpcodes.ViewCodexReq, 2, 1); // type_data_list in the live client request
         recv(PacketOpcodes.AskAddFriendReq, 1, 9); // target_uid
         // The int32 placeholder lists are ambiguous. ObstacleInfo also needs a nested fix.
         recv(PacketOpcodes.ObstacleModifyNotify, 1, 6, 9, 4, 14, 2);

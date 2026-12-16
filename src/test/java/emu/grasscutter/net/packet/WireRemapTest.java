@@ -13,6 +13,17 @@ import org.junit.jupiter.api.Test;
 // https://gitlab.com/ys4e/open-shen-protocol
 final class WireRemapTest {
     @Test
+    void tutorialViewsKeepEveryEntryInTheBatch() throws Exception {
+        var entries = CodexTypeDataOuterClass.CodexTypeData.newBuilder()
+                .setTypeValue(6)
+                .addCodexIdList(60100003).addHaveViewedList(true)
+                .addCodexIdList(60200007).addHaveViewedList(true);
+        check(false, PacketOpcodes.ViewCodexReq,
+                ViewCodexReqOuterClass.ViewCodexReq.newBuilder().addTypeDataList(entries).build(),
+                1, 2);
+    }
+
+    @Test
     void askAddFriend() throws Exception {
         check(false, PacketOpcodes.AskAddFriendReq,
                 AskAddFriendReqOuterClass.AskAddFriendReq.newBuilder().setTargetUid(123).build(), 9, 1);
