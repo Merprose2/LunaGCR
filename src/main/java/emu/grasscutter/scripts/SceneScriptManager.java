@@ -739,14 +739,10 @@ public class SceneScriptManager {
         }
         this.addGroupSuite(groupInstance, suiteData, entitiesAdded);
 
-        // refreshGroup may be called by a trigger.
-        // If that trigger has been refreshed, ensure it does not get
-        // deregistered anyway when the trigger completes its invocation.
-        for (var triggerSet : currentTriggers.values()) {
-            var toSave = new HashSet<SceneTrigger>(triggerSet);
-            toSave.retainAll(ongoingTriggers);
-            toSave.forEach(t -> t.setPreserved(true));
-        }
+        // Preserve running triggers registered by the refreshed suite.
+        suiteData.sceneTriggers.stream()
+                .filter(ongoingTriggers::contains)
+                .forEach(trigger -> trigger.setPreserved(true));
 
         // Refesh variables here
         group.variables.forEach(
