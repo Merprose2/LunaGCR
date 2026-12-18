@@ -2,12 +2,15 @@ name: Java CI with Gradle
  
 on:
   push:
-    branches: [ "7.0" ]
+    branches:
+      - main
+      - "7.0"
 
   pull_request:
-    branches: [ "7.0" ]
+    branches:
+      - main
+      - "7.0"
 
-  # Allows the workflow to be started manually from the Actions tab.
   workflow_dispatch:
 
 # Enforce strictly ONE workflow run at a time across the entire repository.
