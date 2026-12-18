@@ -13,8 +13,8 @@ on:
 # Enforce strictly ONE workflow run at a time across the entire repository.
 # Any new run will immediately cancel older running/queued runs.
 concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
