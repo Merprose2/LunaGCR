@@ -79,7 +79,7 @@ jobs:
 
     # Only publish a release after an actual commit to 7.0.
     - name: Publish release
-      if: github.event_name == 'push' && github.ref == 'refs/heads/7.0'
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/7.0')
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
